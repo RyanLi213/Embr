@@ -40,7 +40,7 @@ request once CI passes.
     starting at 1, deleted with the person), `PUT /v1/check-ins/{date}`,
     `GET /v1/check-ins?from=&to=` (at most 366 days) and
     `POST /v1/check-ins/import` (saves the days the account doesn't have, and
-    sends back the account's version of days in both). Still to add:
+    sends back the account's version of days in both), and
     `DELETE /v1/check-ins/{date}` (really removes the row; safe to repeat)
   - Website (decided 2026-11-28; the assistant writes the tests): signed in
     saves and loads through the API, one month per request; guests keep the
@@ -56,6 +56,9 @@ request once CI passes.
     an Undo for about 10 seconds after either. Tapping an empty day in the
     last 7 days offers "Check in for Thu, Nov 20", with a note that missed
     days can be added for the last 7 days; older empty days say so.
+  - Website built 2026-11-28 (TanStack Query; 267 web, 176 API and 27
+    end-to-end tests pass). Next: Ryan reviews it section by section, then
+    the pull request; the deploy adds the `check_ins` table to Neon
 - [ ] Calendar month picker (asked 2026-11-28; its own small branch after
   `feature/sync-check-ins`): open a list of months and jump straight to one,
   instead of clicking the arrows 8 times to see 8 months ago
