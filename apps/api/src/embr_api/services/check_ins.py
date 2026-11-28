@@ -64,6 +64,16 @@ async def load_check_ins(
     return [CheckInResponse.model_validate(check_in) for check_in in found]
 
 
+async def delete_check_in(session: AsyncSession, person: SignedInPerson, date: dt.date) -> None:
+    """Deletes the person's check-in for that day. Safe to repeat: a day that's already
+    gone, or someone never saved, is simply left as it is."""
+    user_id = await find_user_id(session, clerk_id=person.clerk_id)
+    if user_id is None:
+        return
+    await check_ins.delete_check_in(session, user_id=user_id, date=date)
+    await session.commit()
+
+
 async def import_check_ins(
     session: AsyncSession, person: SignedInPerson, browser: CheckInImport
 ) -> CheckInImportResult:

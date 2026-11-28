@@ -6,7 +6,7 @@ these are, so nobody can reach someone else's by changing the address.
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from embr_api.core.auth import SignedInPerson, get_signed_in_person
@@ -18,6 +18,7 @@ from embr_api.schemas.check_in import (
     CheckInImportResult,
     CheckInRange,
     CheckInResponse,
+    DayText,
 )
 from embr_api.services import check_ins
 
@@ -43,6 +44,20 @@ async def save_day(
     session: Session,
 ) -> CheckInResponse:
     return await check_ins.save_check_in(session, person, date, answers)
+
+
+@router.delete(
+    "/{date}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete the signed-in person's check-in for one day (safe to repeat)",
+    responses=_ERRORS,
+)
+async def delete_day(
+    date: Annotated[DayText, Path(description="The person's own day, as YYYY-MM-DD")],
+    person: SignedIn,
+    session: Session,
+) -> None:
+    await check_ins.delete_check_in(session, person, date)
 
 
 @router.get(

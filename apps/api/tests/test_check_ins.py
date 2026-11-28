@@ -402,3 +402,70 @@ def test_importing_needs_a_valid_sign_in(client: TestClient, database_url: str) 
 
     assert response.status_code == 401
     assert _count_check_ins(database_url) == 0
+
+
+# --- Deleting a day: DELETE /v1/check-ins/{date} ---
+
+
+def test_deleting_a_day_removes_it(client: TestClient, fake_clerk: FakeClerk) -> None:
+    alex = signed_in(fake_clerk)
+    _save_day(client, alex, "2026-11-27")
+    _save_day(client, alex, "2026-11-28")
+
+    response = client.delete("/v1/check-ins/2026-11-28", headers=alex)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert _load(client, alex, "2026-11-01", "2026-11-30") == ["2026-11-27"]
+
+
+def test_deleting_is_safe_to_repeat(client: TestClient, fake_clerk: FakeClerk) -> None:
+    # A retry after a dropped connection, or a day that was never saved, is still "done"
+    alex = signed_in(fake_clerk)
+    _save_day(client, alex, "2026-11-28")
+    client.delete("/v1/check-ins/2026-11-28", headers=alex)
+
+    again = client.delete("/v1/check-ins/2026-11-28", headers=alex)
+    never_saved = client.delete("/v1/check-ins/2026-11-01", headers=alex)
+
+    assert (again.status_code, never_saved.status_code) == (204, 204)
+
+
+def test_deleting_only_removes_my_own_check_in(client: TestClient, fake_clerk: FakeClerk) -> None:
+    alex = signed_in(fake_clerk)
+    sam = signed_in(fake_clerk, **SAM)
+    _save_day(client, alex, "2026-11-28")
+    _save_day(client, sam, "2026-11-28")
+
+    client.delete("/v1/check-ins/2026-11-28", headers=alex)
+
+    assert _load(client, alex, "2026-11-28", "2026-11-28") == []
+    assert _load(client, sam, "2026-11-28", "2026-11-28") == ["2026-11-28"]
+
+
+def test_deleting_for_someone_never_saved_changes_nothing(
+    client: TestClient, fake_clerk: FakeClerk, database_url: str
+) -> None:
+    response = client.delete("/v1/check-ins/2026-11-28", headers=signed_in(fake_clerk))
+
+    assert response.status_code == 204
+    assert _count_users(database_url) == 0
+
+
+def test_deleting_needs_a_valid_sign_in(
+    client: TestClient, fake_clerk: FakeClerk, database_url: str
+) -> None:
+    _save_day(client, signed_in(fake_clerk), "2026-11-28")
+
+    response = client.delete("/v1/check-ins/2026-11-28")
+
+    assert response.status_code == 401
+    assert _count_check_ins(database_url) == 1
+
+
+def test_deleting_refuses_a_day_that_isnt_a_real_date(
+    client: TestClient, fake_clerk: FakeClerk
+) -> None:
+    response = client.delete("/v1/check-ins/2026-02-30", headers=signed_in(fake_clerk))
+
+    assert response.status_code == 422

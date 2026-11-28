@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Collection, Sequence
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -86,3 +86,9 @@ async def check_ins_on(
         .order_by(CheckIn.date)
     )
     return (await session.scalars(statement)).all()
+
+
+async def delete_check_in(session: AsyncSession, *, user_id: uuid.UUID, date: dt.date) -> None:
+    """Removes the person's check-in for that day, if there is one. The row is really
+    gone, not hidden: deleting health data should mean it's deleted."""
+    await session.execute(delete(CheckIn).where(CheckIn.user_id == user_id, CheckIn.date == date))
