@@ -35,17 +35,27 @@ request once CI passes.
   that.
 - [ ] `feature/sync-check-ins` (branch made 2026-11-28): a signed-in person's
   check-ins are saved to the database instead of only the browser
-  - Backend (plan agreed 2026-11-28; Ryan writes the tests first): a
-    `check_ins` table (one per person per day, answers 1 to 5 checked by the
-    database too, a `questions_version` starting at 1, deleted with the
-    person), `PUT /v1/check-ins/{date}`, `GET /v1/check-ins?from=&to=` (at most
-    366 days) and `POST /v1/check-ins/import` (saves the days the account
-    doesn't have, and sends back the account's version of days in both)
-  - Website, after: signed in saves and loads through the API; guests keep
-    the browser. At sign-in, the browser's check-ins move into the account
-    (ask first, for shared computers). When a day is in both and they differ,
-    say "You have 2 saved check-ins for Nov 20", show both and ask which to
-    keep, most recent day first. Identical copies aren't asked about.
+  - Backend (built 2026-11-28): a `check_ins` table (one per person per
+    day, answers 1 to 5 checked by the database too, a `questions_version`
+    starting at 1, deleted with the person), `PUT /v1/check-ins/{date}`,
+    `GET /v1/check-ins?from=&to=` (at most 366 days) and
+    `POST /v1/check-ins/import` (saves the days the account doesn't have, and
+    sends back the account's version of days in both). Still to add:
+    `DELETE /v1/check-ins/{date}` (really removes the row; safe to repeat)
+  - Website (decided 2026-11-28; the assistant writes the tests): signed in
+    saves and loads through the API, one month per request; guests keep the
+    browser. A failed save says "Couldn't save. Check your connection and
+    try again." and keeps the answers on screen (no offline queue yet).
+  - At sign-in, a card on home, check-in and calendar: "12 check-ins from
+    before you signed in are saved in this browser. Move them into your
+    account?" (Move them / Not now, which asks again next sign-in). When a
+    day is in both and they differ, say "You have 2 saved check-ins for Nov
+    20", show both and ask which to keep, most recent day first. Identical
+    copies aren't asked about.
+  - Calendar: change or delete any day's check-in (delete asks first), with
+    an Undo for about 10 seconds after either. Tapping an empty day in the
+    last 7 days offers "Check in for Thu, Nov 20", with a note that missed
+    days can be added for the last 7 days; older empty days say so.
 - [ ] Calendar month picker (asked 2026-11-28; its own small branch after
   `feature/sync-check-ins`): open a list of months and jump straight to one,
   instead of clicking the arrows 8 times to see 8 months ago
