@@ -116,6 +116,50 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "check-ins"
+        ],
+        "summary": "Delete the signed-in person's check-in for one day (safe to repeat)",
+        "operationId": "delete_day_v1_check_ins__date__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The person's own day, as YYYY-MM-DD",
+              "title": "Date"
+            },
+            "description": "The person's own day, as YYYY-MM-DD"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in token isn't valid"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/check-ins": {

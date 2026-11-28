@@ -49,7 +49,8 @@ export interface paths {
         /** Save the signed-in person's check-in for one day, replacing any earlier one */
         put: operations["save_day_v1_check_ins__date__put"];
         post?: never;
-        delete?: never;
+        /** Delete the signed-in person's check-in for one day (safe to repeat) */
+        delete: operations["delete_day_v1_check_ins__date__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -340,6 +341,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CheckInResponse"];
                 };
+            };
+            /** @description Not signed in, or the sign-in token isn't valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_day_v1_check_ins__date__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The person's own day, as YYYY-MM-DD */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the sign-in token isn't valid */
             401: {
