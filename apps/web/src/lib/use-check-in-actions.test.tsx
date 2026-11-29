@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signInAs } from "@/test/clerk";
 import { renderHookInApp } from "@/test/render";
@@ -39,6 +39,18 @@ describe("useCheckInActions", () => {
 
       await act(() => result.current.remove("2026-11-22"));
       expect(loadCheckIns()).toEqual({});
+    });
+
+    it("fails as a browser problem when this browser won't save", async () => {
+      const { result } = renderHookInApp(() => useCheckInActions());
+      const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("Storage is full", "QuotaExceededError");
+      });
+
+      await expect(result.current.save(checkIn("2026-11-22"))).rejects.toEqual(
+        expect.objectContaining({ problem: "browser" }),
+      );
+      blocked.mockRestore();
     });
   });
 

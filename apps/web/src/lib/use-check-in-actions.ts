@@ -5,9 +5,19 @@ import { useCallback } from "react";
 import { monthOfDay } from "./calendar";
 import type { CheckIn } from "./check-in";
 import { deleteDay, saveDay } from "./check-ins-api";
+import { CheckInsError } from "./problems";
 import { checkInsKey, tokenFrom } from "./query-client";
 import { type CheckIns, deleteCheckIns, saveCheckIn } from "./store-load-check-in";
 import { useAccount } from "./use-account";
+
+/** A guest's change, in this browser. A browser that won't save becomes a "browser" problem. */
+function inBrowser(change: () => void): void {
+  try {
+    change();
+  } catch (error) {
+    throw new CheckInsError("browser", `This browser didn't save the change (${String(error)})`);
+  }
+}
 
 /**
  * Saving and deleting check-ins, wherever they live: a guest's in this
@@ -33,7 +43,7 @@ export function useCheckInActions() {
   /** Saves a day's check-in, replacing any earlier one */
   const save = useCallback(
     async (checkIn: CheckIn): Promise<void> => {
-      if (!signedIn) return saveCheckIn(checkIn);
+      if (!signedIn) return inBrowser(() => saveCheckIn(checkIn));
       const saved = await saveDay(await tokenFrom({ userId, getToken }), checkIn);
       // Every screen showing this month updates straight away, without reloading
       updateMonth(saved.date, (month) => ({ ...month, [saved.date]: saved }));
@@ -44,7 +54,7 @@ export function useCheckInActions() {
   /** Deletes a day's check-in */
   const remove = useCallback(
     async (date: string): Promise<void> => {
-      if (!signedIn) return deleteCheckIns([date]);
+      if (!signedIn) return inBrowser(() => deleteCheckIns([date]));
       await deleteDay(await tokenFrom({ userId, getToken }), date);
       updateMonth(date, (month) => {
         const left = { ...month };
