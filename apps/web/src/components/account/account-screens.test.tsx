@@ -1,9 +1,27 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { GuestBanner } from "@/components/check-in/guest-banner";
+import { MoveCheckInsCard } from "@/components/check-in/move-check-ins-card";
 import { CommunityLink } from "@/components/home/community-link";
+import type { CheckIn } from "@/lib/check-in";
+import { saveCheckIn } from "@/lib/store-load-check-in";
 import { clerkStillLoading, fakeClerk, signInAs } from "@/test/clerk";
+
+const checkIn = (date: string): CheckIn => ({
+  date,
+  pain: 2,
+  stiffness: 2,
+  energy: 4,
+  mood: 4,
+  overall: 4,
+  flare: false,
+  note: "",
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 import { AccountAvatar } from "./account-avatar";
 import { CommunityScreen } from "./community-screen";
@@ -91,12 +109,66 @@ describe("GuestBanner", () => {
     expect(screen.getByRole("link", { name: "Create a free account" })).toBeInTheDocument();
   });
 
-  it("doesn't ask signed-in people to make an account", () => {
+  it("tells signed-in people their check-ins are in their account", () => {
     signInAs();
     render(<GuestBanner />);
 
-    expect(screen.getByText("Your check-ins are still saved on this browser")).toBeInTheDocument();
+    expect(screen.getByText("Your check-ins are saved to your account")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("asks signed-in people to move check-ins still in this browser, and 'Not now' waits", () => {
+    saveCheckIn(checkIn("2026-11-20"));
+    saveCheckIn(checkIn("2026-11-21"));
+    signInAs();
+    render(<GuestBanner />);
+
+    expect(
+      screen.getByRole("heading", { name: "2 check-ins from before you signed in are saved in this browser" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Move them/ })).toHaveAttribute("href", "/move-check-ins");
+
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    // Back to the plain banner until the next sign-in
+    expect(screen.queryByRole("link", { name: /Move them/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Your check-ins are saved to your account")).toBeInTheDocument();
+  });
+});
+
+describe("MoveCheckInsCard", () => {
+  it("is only for signed-in people with check-ins in this browser", () => {
+    const { rerender } = render(<MoveCheckInsCard />);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+
+    saveCheckIn(checkIn("2026-11-20"));
+    rerender(<MoveCheckInsCard />);
+    // A guest's check-ins belong in their browser: nothing to ask
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+
+    signInAs();
+    rerender(<MoveCheckInsCard />);
+    expect(
+      screen.getByRole("heading", { name: "1 check-in from before you signed in is saved in this browser" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Move it/ })).toBeInTheDocument();
+  });
+
+  it("asks again at the next sign-in after 'Not now'", () => {
+    saveCheckIn(checkIn("2026-11-20"));
+    signInAs();
+    const { unmount } = render(<MoveCheckInsCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    unmount();
+
+    // The same sign-in: still waiting
+    render(<MoveCheckInsCard />);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    cleanup();
+
+    // A new sign-in gets a new session from Clerk, so it asks again
+    localStorage.setItem("embr-move-later", "sess_an_earlier_one");
+    render(<MoveCheckInsCard />);
+    expect(screen.getByRole("region")).toBeInTheDocument();
   });
 });
 
