@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addDays,
   addMonths,
+  canStillCheckIn,
+  checkInDayFrom,
   dayLabel,
   describeDay,
+  monthKey,
   monthLabel,
   monthLayout,
   monthOf,
+  monthOfDay,
+  monthRange,
+  monthsOfDays,
   whenIs,
 } from "./calendar";
 
@@ -84,5 +91,51 @@ describe("describeDay", () => {
     { when: "future", colour: undefined, says: "still to come" },
   ] as const)("says “$says”", ({ when, colour, says }) => {
     expect(describeDay(when, colour)).toBe(says);
+  });
+});
+
+describe("month helpers for loading check-ins", () => {
+  it("finds the month a day is in, and names it", () => {
+    expect(monthOfDay("2026-11-22")).toEqual({ year: 2026, month: 11 });
+    expect(monthKey({ year: 2026, month: 3 })).toBe("2026-03");
+  });
+
+  it("gives a month's first and last day, whatever its length", () => {
+    expect(monthRange({ year: 2026, month: 11 })).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(monthRange({ year: 2028, month: 2 })).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  });
+
+  it("lists the months some days fall in, each once", () => {
+    expect(monthsOfDays(["2026-11-30", "2026-12-06"])).toEqual([
+      { year: 2026, month: 11 },
+      { year: 2026, month: 12 },
+    ]);
+    expect(monthsOfDays(["2026-11-16", "2026-11-22"])).toEqual([{ year: 2026, month: 11 }]);
+  });
+});
+
+describe("days", () => {
+  it("counts days forward and back, across months and years", () => {
+    expect(addDays("2026-11-22", -7)).toBe("2026-11-15");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+
+  it("lets a missed day be checked in for up to 7 days back, but not later or sooner", () => {
+    const today = "2026-11-22";
+    expect(canStillCheckIn("2026-11-22", today)).toBe(true);
+    expect(canStillCheckIn("2026-11-15", today)).toBe(true);
+    expect(canStillCheckIn("2026-11-14", today)).toBe(false);
+    expect(canStillCheckIn("2026-11-23", today)).toBe(false);
+  });
+
+  it("uses the day asked for in the address only when it's a real day, up to today", () => {
+    const today = "2026-11-22";
+    expect(checkInDayFrom("2026-11-20", today)).toBe("2026-11-20");
+    expect(checkInDayFrom("2026-01-01", today)).toBe("2026-01-01");
+    expect(checkInDayFrom(undefined, today)).toBe(today);
+    expect(checkInDayFrom("2026-11-23", today)).toBe(today);
+    expect(checkInDayFrom("2026-02-30", today)).toBe(today);
+    expect(checkInDayFrom("yesterday", today)).toBe(today);
   });
 });

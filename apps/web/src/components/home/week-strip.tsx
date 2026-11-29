@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 
 import { DAY_TINT } from "@/components/check-in/day-colours";
-import { describeDay } from "@/lib/calendar";
+import { describeDay, monthsOfDays } from "@/lib/calendar";
 import { type DayColour, dayColour } from "@/lib/check-in";
 import { weekOf, type WeekDay } from "@/lib/today";
 import { useCheckIns } from "@/lib/use-check-ins";
@@ -22,8 +22,11 @@ function dotStyle(when: WeekDay["when"] | undefined, colour: DayColour | undefin
 /** This week as seven dots, Monday to Sunday, coloured by each day's check-in. */
 export function WeekStrip() {
   const hour = useCurrentHour();
-  const checkIns = useCheckIns();
   const days = hour === null ? null : weekOf(hour);
+  // A week can start in one month and end in the next
+  const state = useCheckIns(days ? monthsOfDays([days[0].date, days[6].date]) : []);
+  // While loading, or if loading failed, the days show without colours (the card above explains)
+  const checkIns = state.status === "ready" ? state.checkIns : null;
 
   return (
     <ol aria-label="This week" className="mt-[18px] flex justify-between md:mt-[23px]">

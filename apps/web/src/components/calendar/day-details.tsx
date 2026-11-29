@@ -1,10 +1,13 @@
-import { ArrowRight, NotebookPen } from "lucide-react";
+"use client";
+
+import { ArrowRight, NotebookPen, Pencil } from "lucide-react";
 import Link from "next/link";
 
 import { Mascot } from "@/components/brand/mascot";
+import { DeleteCheckIn } from "@/components/check-in/delete-check-in";
 import { Kicker } from "@/components/shell/page";
 import { buttonVariants } from "@/components/ui/button";
-import { dayLabel } from "@/lib/calendar";
+import { canStillCheckIn, dayLabel, MISSED_DAY_LIMIT } from "@/lib/calendar";
 import { type CheckIn, type DayColour, dayColour } from "@/lib/check-in";
 import { answerLabel, QUESTIONS, summaryOf } from "@/lib/check-in-questions";
 
@@ -59,13 +62,13 @@ export function DayDetails({ date, today, checkIn, ref }: DayDetailsProps) {
           Tap a day on the calendar to see how it felt.
         </p>
       )}
-      {date && checkIn && <CheckInDetails checkIn={checkIn} isToday={isToday} />}
-      {date && !checkIn && <NoCheckIn isToday={isToday} />}
+      {date && checkIn && <CheckInDetails checkIn={checkIn} />}
+      {date && !checkIn && <NoCheckIn date={date} today={today} />}
     </section>
   );
 }
 
-function CheckInDetails({ checkIn, isToday }: { checkIn: CheckIn; isToday: boolean }) {
+function CheckInDetails({ checkIn }: { checkIn: CheckIn }) {
   return (
     <>
       <p className="mt-2 leading-[1.5] text-muted-foreground">{summaryOf(checkIn)}</p>
@@ -99,28 +102,44 @@ function CheckInDetails({ checkIn, isToday }: { checkIn: CheckIn; isToday: boole
         </div>
       )}
 
-      {isToday && (
-        <Link
-          href="/check-in"
-          className={buttonVariants({ variant: "outline", size: "xl", className: "mt-7 w-full" })}
-        >
-          View today’s check-in <ArrowRight aria-hidden />
-        </Link>
-      )}
+      {/* Any day's answers can be changed, or the check-in deleted */}
+      <Link
+        href={`/check-in?date=${checkIn.date}&change=1`}
+        className={buttonVariants({ variant: "outline", size: "xl", className: "mt-7 w-full" })}
+      >
+        <Pencil aria-hidden /> Change answers
+      </Link>
+      <DeleteCheckIn checkIn={checkIn} className="mt-3 w-full" />
     </>
   );
 }
 
-function NoCheckIn({ isToday }: { isToday: boolean }) {
+function NoCheckIn({ date, today }: { date: string; today: string }) {
+  const isToday = date === today;
+  const missed = date < today && canStillCheckIn(date, today);
+  const tooLongAgo = date < today && !missed;
+
   return (
     <div className="mt-8 text-center">
       <Mascot height={90} className="mx-auto h-[90px] w-auto" />
       <p className="mt-3 text-muted-foreground">
-        {isToday ? "You haven’t checked in today yet." : "There isn’t a check-in for this day."}
+        {isToday && "You haven’t checked in today yet."}
+        {missed && `Missed this day? You can still check in for any of the last ${MISSED_DAY_LIMIT} days.`}
+        {tooLongAgo && `There isn’t a check-in for this day. You can only check in for the last ${MISSED_DAY_LIMIT} days.`}
+        {date > today && "There isn’t a check-in for this day."}
       </p>
       {isToday && (
         <Link href="/check-in" className={buttonVariants({ size: "xl", className: "mt-5" })}>
           Check in now <ArrowRight aria-hidden />
+        </Link>
+      )}
+      {missed && (
+        <Link
+          href={`/check-in?date=${date}`}
+          // A long day name may need two lines on a phone
+          className={buttonVariants({ size: "xl", className: "mt-5 h-auto min-h-14 py-3 whitespace-normal" })}
+        >
+          Check in for {dayLabel(date)} <ArrowRight aria-hidden />
         </Link>
       )}
     </div>

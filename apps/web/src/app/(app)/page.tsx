@@ -5,6 +5,7 @@ import { AccountAvatar } from "@/components/account/account-avatar";
 import { Logo } from "@/components/brand/logo";
 import { Mascot } from "@/components/brand/mascot";
 import { ColourKey } from "@/components/check-in/colour-key";
+import { MoveCheckInsCard } from "@/components/check-in/move-check-ins-card";
 import { CommunityLink } from "@/components/home/community-link";
 import { Greeting } from "@/components/home/greeting";
 import { TodayCard } from "@/components/home/today-card";
@@ -27,6 +28,9 @@ export default function HomePage() {
         <Greeting />
         <Mascot height={130} preload className="h-[100px] w-auto shrink-0 md:h-[130px]" />
       </section>
+
+      {/* Only there for someone signed in with check-ins still in this browser */}
+      <MoveCheckInsCard className="mb-4 md:mb-[22px]" />
 
       <TodayCard />
 

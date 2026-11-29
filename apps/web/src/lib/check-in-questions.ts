@@ -1,5 +1,12 @@
 import type { CheckIn, DayColour } from "./check-in";
 
+/**
+ * Which set of questions this file holds. Every check-in sent to the API says
+ * it, so old check-ins can always be read the way they were answered. Change
+ * the questions, their wording or their answers, and this becomes 2.
+ */
+export const QUESTIONS_VERSION = 1;
+
 export type QuestionKey = "pain" | "stiffness" | "energy" | "mood" | "overall";
 
 export type Question = {

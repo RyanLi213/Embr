@@ -5,6 +5,13 @@ import type { components, paths } from "./schema";
 /** The shape of the health endpoint's answer, taken from the API's own spec. */
 export type HealthResponse = components["schemas"]["HealthResponse"];
 
+/** One saved check-in, as the API sends it back */
+export type ApiCheckIn = components["schemas"]["CheckInResponse"];
+/** One day's answers, as the API takes them (the day itself goes in the address) */
+export type ApiCheckInAnswers = components["schemas"]["CheckInAnswers"];
+/** What an import did: the days moved in, and the account's version of days that differed */
+export type ApiImportResult = components["schemas"]["CheckInImportResult"];
+
 /** Creates a client for the Embr API that knows every endpoint and its data. */
 export function createApiClient(baseUrl: string) {
   return createClient<paths>({
