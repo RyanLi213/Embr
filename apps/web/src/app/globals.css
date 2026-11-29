@@ -134,6 +134,19 @@
   }
 }
 
+/*
+ * Loading outlines (components/loading) fade in only after a moment, so a
+ * quick load never flickers grey shapes before the real page
+ */
+@keyframes loading-appear {
+  from {
+    opacity: 0;
+  }
+}
+@utility loading-appear {
+  animation: loading-appear 200ms ease-out 300ms both;
+}
+
 /* Respect the "reduce motion" setting in the visitor's operating system */
 @media (prefers-reduced-motion: reduce) {
   *,

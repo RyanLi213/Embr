@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UNDO_SECONDS, useOfferUndo } from "@/components/undo/undo-provider";
 import { dayLabel } from "@/lib/calendar";
+import { type Problem, problemOf, problemText } from "@/lib/problems";
 import type { CheckIn } from "@/lib/check-in";
 import { useCheckInActions } from "@/lib/use-check-in-actions";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
  */
 export function DeleteCheckIn({ checkIn, className }: { checkIn: CheckIn; className?: string }) {
   const [step, setStep] = useState<"idle" | "asking" | "deleting" | "failed">("idle");
+  const [problem, setProblem] = useState<Problem>("server");
   const { remove, save } = useCheckInActions();
   const offerUndo = useOfferUndo();
   const questionId = useId();
@@ -35,7 +37,8 @@ export function DeleteCheckIn({ checkIn, className }: { checkIn: CheckIn; classN
         // Undo saves the very same check-in again
         undo: () => save(checkIn),
       });
-    } catch {
+    } catch (error) {
+      setProblem(problemOf(error));
       setStep("failed");
     }
   }
@@ -58,7 +61,7 @@ export function DeleteCheckIn({ checkIn, className }: { checkIn: CheckIn; classN
       </p>
       {step === "failed" && (
         <p role="alert" className="mt-2 font-bold text-destructive">
-          Couldn’t delete. Check your connection and try again.
+          Couldn’t delete. {problemText(problem, "delete it")}
         </p>
       )}
       <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">

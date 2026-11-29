@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { type Problem, problemOf, problemText } from "@/lib/problems";
 
 /** How long the Undo button stays, in seconds */
 export const UNDO_SECONDS = 10;
@@ -15,7 +16,7 @@ export type UndoOffer = {
   undo: () => Promise<void>;
 };
 
-type Shown = UndoOffer & { state: "offered" | "undoing" | "failed" | "undone" };
+type Shown = UndoOffer & { state: "offered" | "undoing" | "failed" | "undone"; problem?: Problem };
 
 const OfferUndo = createContext<(offer: UndoOffer) => void>(() => {});
 
@@ -47,8 +48,8 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     try {
       await shown.undo();
       setShown({ ...shown, message: "Done, it’s back the way it was.", state: "undone" });
-    } catch {
-      setShown({ ...shown, state: "failed" });
+    } catch (error) {
+      setShown({ ...shown, state: "failed", problem: problemOf(error) });
     }
   }
 
@@ -64,7 +65,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
           <div className="pointer-events-auto flex max-w-[560px] items-center gap-3 rounded-2xl bg-foreground px-4 py-3 text-background shadow-lg">
             <p className="flex-1 font-bold">
               {shown.state === "failed"
-                ? "Couldn’t undo. Check your connection and try again."
+                ? `Couldn’t undo. ${problemText(shown.problem ?? "server", "undo this")}`
                 : shown.message}
             </p>
             {shown.state !== "undone" && (

@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { CheckInsError } from "@/lib/problems";
+
 import { UNDO_SECONDS, type UndoOffer, UndoProvider, useOfferUndo } from "./undo-provider";
 
 /** A button that offers this Undo when tapped */
@@ -37,13 +39,15 @@ describe("UndoProvider", () => {
 
   it("says so if undoing failed, and lets it be tried again", async () => {
     const undo = vi.fn(async () => {
-      throw new Error("offline");
+      throw new CheckInsError("unreachable", "no answer");
     });
     renderOffering({ message: "Check-in deleted.", undo });
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo" })));
 
-    expect(screen.getByRole("status")).toHaveTextContent("Couldn’t undo. Check your connection and try again.");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Couldn’t undo. Couldn’t reach Embr. Check your internet connection, then try again.",
+    );
     expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
   });
 

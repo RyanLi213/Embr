@@ -31,7 +31,8 @@ export default defineConfig({
     {
       command: "uv run uvicorn embr_api.main:app --port 8000",
       cwd: "../api",
-      url: `${API_URL}/v1/health`,
+      // Ready to test once it runs (the database is started before the tests)
+      url: `${API_URL}/v1/health/live`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

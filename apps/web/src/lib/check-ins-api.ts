@@ -4,6 +4,7 @@ import { api } from "./api";
 import { monthRange, type Month } from "./calendar";
 import { type CheckIn, checkInSchema } from "./check-in";
 import { QUESTIONS_VERSION } from "./check-in-questions";
+import { CheckInsError } from "./problems";
 import type { CheckIns } from "./store-load-check-in";
 
 /**
@@ -15,8 +16,23 @@ import type { CheckIns } from "./store-load-check-in";
 /** The most check-ins one import can send (the API's limit) */
 export const IMPORT_LIMIT = 1000;
 
-/** The API couldn't be reached, or refused. Screens show their "couldn't" message. */
-export class CheckInsApiError extends Error {}
+/**
+ * Sends one request. No answer at all (no internet, or Embr can't be reached)
+ * becomes an "unreachable" problem, so screens can say so.
+ */
+async function send<T>(what: string, request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch {
+    throw new CheckInsError("unreachable", `${what}: no answer from the API`);
+  }
+}
+
+/** The API answered with an error: an expired sign-in (401), or anything else on our side */
+function refused(what: string, response: Response): CheckInsError {
+  const problem = response.status === 401 ? "signed-out" : "server";
+  return new CheckInsError(problem, `${what} failed (${response.status})`, response.status);
+}
 
 /** What moving a browser's check-ins into the account did */
 export type ImportResult = {
@@ -46,32 +62,32 @@ function byDay(checkIns: CheckIn[]): CheckIns {
 
 /** Every check-in in one month, by day */
 export async function loadMonth(token: string, month: Month): Promise<CheckIns> {
-  const { data, response } = await api.GET("/v1/check-ins", {
-    params: { query: monthRange(month) },
-    ...signedIn(token),
-  });
-  if (!data) throw new CheckInsApiError(`Loading check-ins failed (${response.status})`);
+  const { data, response } = await send("Loading check-ins", () =>
+    api.GET("/v1/check-ins", { params: { query: monthRange(month) }, ...signedIn(token) }),
+  );
+  if (!data) throw refused("Loading check-ins", response);
   return byDay(data.map(fromApi));
 }
 
 /** Saves one day's check-in, replacing any earlier one, and gives back what was saved */
 export async function saveDay(token: string, checkIn: CheckIn): Promise<CheckIn> {
-  const { data, response } = await api.PUT("/v1/check-ins/{date}", {
-    params: { path: { date: checkIn.date } },
-    body: answersOf(checkIn),
-    ...signedIn(token),
-  });
-  if (!data) throw new CheckInsApiError(`Saving the check-in failed (${response.status})`);
+  const { data, response } = await send("Saving the check-in", () =>
+    api.PUT("/v1/check-ins/{date}", {
+      params: { path: { date: checkIn.date } },
+      body: answersOf(checkIn),
+      ...signedIn(token),
+    }),
+  );
+  if (!data) throw refused("Saving the check-in", response);
   return fromApi(data);
 }
 
 /** Deletes one day's check-in. Deleting a day that's already gone is fine. */
 export async function deleteDay(token: string, date: string): Promise<void> {
-  const { response } = await api.DELETE("/v1/check-ins/{date}", {
-    params: { path: { date } },
-    ...signedIn(token),
-  });
-  if (!response.ok) throw new CheckInsApiError(`Deleting the check-in failed (${response.status})`);
+  const { response } = await send("Deleting the check-in", () =>
+    api.DELETE("/v1/check-ins/{date}", { params: { path: { date } }, ...signedIn(token) }),
+  );
+  if (!response.ok) throw refused("Deleting the check-in", response);
 }
 
 /**
@@ -82,13 +98,13 @@ export async function importCheckIns(token: string, checkIns: CheckIn[]): Promis
   const result: ImportResult = { imported: [], conflicts: [] };
   for (let start = 0; start < checkIns.length; start += IMPORT_LIMIT) {
     const part = checkIns.slice(start, start + IMPORT_LIMIT);
-    const { data, response } = await api.POST("/v1/check-ins/import", {
-      body: {
-        check_ins: part.map((checkIn) => ({ ...answersOf(checkIn), date: checkIn.date })),
-      },
-      ...signedIn(token),
-    });
-    if (!data) throw new CheckInsApiError(`Moving check-ins failed (${response.status})`);
+    const { data, response } = await send("Moving check-ins", () =>
+      api.POST("/v1/check-ins/import", {
+        body: { check_ins: part.map((checkIn) => ({ ...answersOf(checkIn), date: checkIn.date })) },
+        ...signedIn(token),
+      }),
+    );
+    if (!data) throw refused("Moving check-ins", response);
     result.imported.push(...data.imported);
     result.conflicts.push(...data.conflicts.map(fromApi));
   }

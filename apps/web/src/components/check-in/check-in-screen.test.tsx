@@ -72,6 +72,8 @@ describe("CheckInScreen", () => {
     expect(screen.getByText("Busy day")).toBeInTheDocument();
     expect(screen.getByText("Today’s colour: Flare")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/");
+    // One way back is enough: no second "Back to home" button at the bottom
+    expect(screen.queryByRole("link", { name: /Back to home/ })).not.toBeInTheDocument();
   });
 
   it("lets today's answers be changed, starting from them", () => {
@@ -217,10 +219,11 @@ describe("CheckInScreen", () => {
     });
   });
 
-  it("waits for the browser before showing anything", () => {
+  it("shows the card's shape while waiting for the browser, and says it's loading", () => {
     const html = renderOnServer(<CheckInScreen />);
 
-    expect(html).toContain("aria-busy");
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Loading your check-ins");
     expect(html).not.toContain("How is your pain today?");
   });
 });

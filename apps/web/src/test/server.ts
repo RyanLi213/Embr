@@ -22,7 +22,7 @@ export function apiCheckIn(checkIn: CheckIn): ApiCheckIn {
 
 /** Default fake API answers. Individual tests override them with server.use(...). */
 export const handlers = [
-  http.get(`${API_URL}/v1/health`, () => HttpResponse.json<HealthResponse>(healthyResponse)),
+  http.get(`${API_URL}/v1/health/ready`, () => HttpResponse.json<HealthResponse>(healthyResponse)),
   // An account with no check-ins yet
   http.get(`${API_URL}/v1/check-ins`, () => HttpResponse.json<ApiCheckIn[]>([])),
   // Saving gives back what was sent

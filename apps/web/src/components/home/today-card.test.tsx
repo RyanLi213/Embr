@@ -57,8 +57,10 @@ describe("TodayCard", () => {
     );
   });
 
-  it("stays hidden on the server until the browser's check-ins are known", () => {
-    expect(renderOnServer(<TodayCard />)).toContain("opacity-0");
+  it("stays hidden on the server until the browser's check-ins are known, showing grey shapes instead", () => {
+    const html = renderOnServer(<TodayCard />);
+    expect(html).toContain("opacity-0");
+    expect(html).toContain("Loading your check-ins");
   });
 
   it("shows today from the account once signed in", async () => {
@@ -82,6 +84,7 @@ describe("TodayCard", () => {
     renderInApp(<TodayCard />);
 
     expect(await screen.findByRole("heading", { name: "Couldn’t load your check-ins" })).toBeInTheDocument();
+    expect(screen.getByText("Something went wrong on our side. Try again in a moment.")).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
 

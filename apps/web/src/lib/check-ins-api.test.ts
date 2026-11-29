@@ -5,14 +5,8 @@ import { describe, expect, it } from "vitest";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
 import type { CheckIn } from "./check-in";
-import {
-  CheckInsApiError,
-  deleteDay,
-  IMPORT_LIMIT,
-  importCheckIns,
-  loadMonth,
-  saveDay,
-} from "./check-ins-api";
+import { deleteDay, IMPORT_LIMIT, importCheckIns, loadMonth, saveDay } from "./check-ins-api";
+import { CheckInsError } from "./problems";
 
 const checkIn = (date: string, answers: Partial<CheckIn> = {}): CheckIn => ({
   date,
@@ -154,21 +148,38 @@ describe("importCheckIns", () => {
 describe("when the API refuses or can't be reached", () => {
   const refuse = (status: number) => () => new HttpResponse(null, { status });
 
-  it.each([401, 422, 500])("each call fails loudly on a %i answer", async (status) => {
+  // An expired sign-in is the person's to fix; anything else Embr answers with is on our side
+  it.each([
+    [401, "signed-out"],
+    [404, "server"],
+    [422, "server"],
+    [500, "server"],
+  ])("each call fails on a %i answer, as a %s problem", async (status, problem) => {
     listen("get", "/v1/check-ins", refuse(status));
     listen("put", "/v1/check-ins/2026-11-22", refuse(status));
     listen("delete", "/v1/check-ins/2026-11-22", refuse(status));
     listen("post", "/v1/check-ins/import", refuse(status));
+    const failure = expect.objectContaining({ problem, status });
 
-    await expect(loadMonth("t", { year: 2026, month: 11 })).rejects.toThrow(CheckInsApiError);
-    await expect(saveDay("t", checkIn("2026-11-22"))).rejects.toThrow(CheckInsApiError);
-    await expect(deleteDay("t", "2026-11-22")).rejects.toThrow(CheckInsApiError);
-    await expect(importCheckIns("t", [checkIn("2026-11-22")])).rejects.toThrow(CheckInsApiError);
+    await expect(loadMonth("t", { year: 2026, month: 11 })).rejects.toEqual(failure);
+    await expect(saveDay("t", checkIn("2026-11-22"))).rejects.toEqual(failure);
+    await expect(deleteDay("t", "2026-11-22")).rejects.toEqual(failure);
+    await expect(importCheckIns("t", [checkIn("2026-11-22")])).rejects.toEqual(failure);
   });
 
-  it("fails when the network is down", async () => {
-    server.use(http.get(`${API_URL}/v1/check-ins`, () => HttpResponse.error()));
+  it("each call fails as unreachable when no answer comes back (no internet)", async () => {
+    server.use(
+      http.get(`${API_URL}/v1/check-ins`, () => HttpResponse.error()),
+      http.put(`${API_URL}/v1/check-ins/2026-11-22`, () => HttpResponse.error()),
+      http.delete(`${API_URL}/v1/check-ins/2026-11-22`, () => HttpResponse.error()),
+      http.post(`${API_URL}/v1/check-ins/import`, () => HttpResponse.error()),
+    );
+    const unreachable = expect.objectContaining({ problem: "unreachable", status: undefined });
 
-    await expect(loadMonth("t", { year: 2026, month: 11 })).rejects.toThrow();
+    await expect(loadMonth("t", { year: 2026, month: 11 })).rejects.toEqual(unreachable);
+    await expect(saveDay("t", checkIn("2026-11-22"))).rejects.toEqual(unreachable);
+    await expect(deleteDay("t", "2026-11-22")).rejects.toEqual(unreachable);
+    await expect(importCheckIns("t", [checkIn("2026-11-22")])).rejects.toEqual(unreachable);
+    await expect(loadMonth("t", { year: 2026, month: 11 })).rejects.toBeInstanceOf(CheckInsError);
   });
 });

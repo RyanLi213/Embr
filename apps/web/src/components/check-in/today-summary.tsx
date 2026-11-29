@@ -67,9 +67,12 @@ export function TodaySummary({ checkIn, isToday = true, onChangeAnswers }: Today
           <Button size="2xl" onClick={onChangeAnswers}>
             Change answers <Pencil aria-hidden />
           </Button>
-          <Link href={back.href} className={buttonVariants({ variant: "outline", size: "2xl" })}>
-            {back.label} <ArrowRight aria-hidden />
-          </Link>
+          {/* Today's Back link at the top already goes home, so only a past day gets a second way back */}
+          {!isToday && (
+            <Link href={back.href} className={buttonVariants({ variant: "outline", size: "2xl" })}>
+              {back.label} <ArrowRight aria-hidden />
+            </Link>
+          )}
         </div>
 
         <DeleteCheckIn checkIn={checkIn} className="mt-6" />

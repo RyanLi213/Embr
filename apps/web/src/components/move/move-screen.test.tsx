@@ -206,7 +206,9 @@ describe("MoveScreen", () => {
       const browser = await screen.findByRole("article", { name: "Saved in this browser" });
       fireEvent.click(within(browser).getByRole("button", { name: "Keep this one" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save. Check your connection and try again.");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn’t save. Couldn’t reach Embr. Check your internet connection, then try again.",
+      );
       expect(heading()).toHaveTextContent("You have 2 saved check-ins for Sunday, November 22");
       // Not settled, so it's still in the browser for next time
       await waitFor(() => expect(loadCheckIns()["2026-11-22"]).toBeDefined());

@@ -1,0 +1,5 @@
+# Copy this file to terraform.tfvars (which git ignores) and fill it in.
+# Terraform reads terraform.tfvars by itself on plan and apply.
+
+# Where uptime alerts are emailed
+alert_email = "you@example.com"

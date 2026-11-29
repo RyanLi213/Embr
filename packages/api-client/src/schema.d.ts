@@ -4,15 +4,32 @@
  */
 
 export interface paths {
-    "/v1/health": {
+    "/v1/health/live": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Check that the API and its database are running */
-        get: operations["read_health_v1_health_get"];
+        /** Check that the API is running */
+        get: operations["read_live_v1_health_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check that the API can reach its database */
+        get: operations["read_ready_v1_health_ready_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -204,7 +221,10 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HealthResponse */
+        /**
+         * HealthResponse
+         * @description Whether the API can do its job: it's running and its database answers.
+         */
         HealthResponse: {
             /**
              * Status
@@ -220,6 +240,17 @@ export interface components {
             environment: string;
             /** Version */
             version: string;
+        };
+        /**
+         * LiveResponse
+         * @description The API is running. Says nothing about the database.
+         */
+        LiveResponse: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
         };
         /**
          * UserResponse
@@ -270,7 +301,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    read_health_v1_health_get: {
+    read_live_v1_health_live_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -281,6 +312,35 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveResponse"];
+                };
+            };
+        };
+    };
+    read_ready_v1_health_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+            /** @description The API is running, but its database doesn't answer */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

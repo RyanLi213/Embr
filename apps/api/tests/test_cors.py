@@ -20,7 +20,7 @@ def test_default_settings_allow_the_local_web_app() -> None:
 
 def test_the_web_app_is_allowed() -> None:
     with make_client() as client:
-        response = client.get("/v1/health", headers={"Origin": WEB_APP})
+        response = client.get("/v1/health/live", headers={"Origin": WEB_APP})
 
     assert response.headers["access-control-allow-origin"] == WEB_APP
 
@@ -29,7 +29,7 @@ def test_the_browser_preflight_check_is_allowed() -> None:
     # Before some requests the browser first asks "may I?" with an OPTIONS request
     with make_client() as client:
         response = client.options(
-            "/v1/health",
+            "/v1/health/live",
             headers={"Origin": WEB_APP, "Access-Control-Request-Method": "GET"},
         )
 
@@ -39,6 +39,6 @@ def test_the_browser_preflight_check_is_allowed() -> None:
 
 def test_other_websites_are_not_allowed() -> None:
     with make_client() as client:
-        response = client.get("/v1/health", headers={"Origin": "https://evil.example"})
+        response = client.get("/v1/health/live", headers={"Origin": "https://evil.example"})
 
     assert "access-control-allow-origin" not in response.headers

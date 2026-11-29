@@ -1,12 +1,15 @@
 "use client";
 
-import { ArrowRight, Check, RotateCw, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 import Link from "next/link";
 
+import { ProblemAction } from "@/components/check-in/load-failed";
+import { Bar, LoadingOutline } from "@/components/loading/loading-outline";
 import { Kicker } from "@/components/shell/page";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { monthOf } from "@/lib/calendar";
 import { summaryOf } from "@/lib/check-in-questions";
+import { problemText } from "@/lib/problems";
 import { toDateKey } from "@/lib/today";
 import { useCheckIns } from "@/lib/use-check-ins";
 import { useCurrentHour } from "@/lib/use-current-hour";
@@ -34,6 +37,16 @@ export function TodayCard() {
         className="absolute -top-[100px] right-2.5 size-[250px] rounded-full border border-white/60"
       />
 
+      {/* Grey shapes while a slow load finishes (they only appear after a moment) */}
+      {!ready && (
+        <LoadingOutline className="absolute inset-0 z-10 flex flex-col justify-center px-[25px] py-[29px] md:px-12 md:py-11">
+          <Bar className="h-3 w-32 bg-white/70" />
+          <Bar className="mt-4 h-9 w-4/5 max-w-[480px] rounded-xl bg-white/70" />
+          <Bar className="mt-3 h-4 w-3/5 max-w-[400px] bg-white/70" />
+          <Bar className="mt-6 h-14 w-60 bg-white/70" />
+        </LoadingOutline>
+      )}
+
       {/* Fades in once the check-ins are known, instead of flashing the wrong card */}
       <div
         className={cn(
@@ -51,11 +64,9 @@ export function TodayCard() {
               Couldn’t load your check-ins
             </h2>
             <p className="mb-6 max-w-[550px] text-base leading-[1.55] text-muted-foreground md:text-[17px]">
-              Check your connection, then try again.
+              {problemText(state.problem, "see your check-ins")}
             </p>
-            <Button size="xl" variant="outline" className="bg-white" onClick={state.retry}>
-              <RotateCw aria-hidden /> Try again
-            </Button>
+            <ProblemAction problem={state.problem} onRetry={state.retry} className="bg-white" />
           </>
         ) : saved ? (
           <>

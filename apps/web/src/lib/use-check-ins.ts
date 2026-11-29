@@ -3,6 +3,7 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { type Month, monthKey } from "./calendar";
+import { type Problem, problemOf } from "./problems";
 import { monthQuery } from "./query-client";
 import {
   type CheckIns,
@@ -15,7 +16,7 @@ import { useAccount } from "./use-account";
 /** Where a screen's check-ins are up to */
 export type CheckInsState =
   | { status: "loading" }
-  | { status: "failed"; retry: () => void }
+  | { status: "failed"; problem: Problem; retry: () => void }
   | { status: "ready"; checkIns: CheckIns };
 
 const LOADING: CheckInsState = { status: "loading" };
@@ -45,9 +46,11 @@ export function useCheckIns(months: readonly Month[]): CheckInsState {
   if (account.status === "loading") return LOADING;
   if (!signedIn) return browser === null ? LOADING : { status: "ready", checkIns: browser };
 
-  if (loaded.some((month) => month.isError)) {
+  const failed = loaded.find((month) => month.isError);
+  if (failed) {
     return {
       status: "failed",
+      problem: problemOf(failed.error),
       retry: () => loaded.forEach((month) => month.isError && void month.refetch()),
     };
   }

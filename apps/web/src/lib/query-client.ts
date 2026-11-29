@@ -2,6 +2,7 @@ import { QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { type Month, monthKey } from "./calendar";
 import { loadMonth } from "./check-ins-api";
+import { CheckInsError, isWorthRetrying } from "./problems";
 
 /**
  * The app's memory of data loaded from the API (TanStack Query). It keeps
@@ -15,8 +16,10 @@ export function makeQueryClient({ retry = 2 }: { retry?: number | false } = {}):
         // Loaded check-ins count as fresh for 30 seconds; after that, coming
         // back to the page or tab reloads them, so other devices' changes appear
         staleTime: 30_000,
-        // A brief network hiccup is tried again before an error shows
-        retry,
+        // A brief network hiccup or server error is tried again before an error
+        // shows. A refused request (signed out, no such route) isn't: it would
+        // get the same answer, and the person would wait for nothing.
+        retry: retry === false ? false : (failures, error) => failures < retry && isWorthRetrying(error),
       },
     },
   });
@@ -33,10 +36,10 @@ export type Auth = {
   getToken: () => Promise<string | null>;
 };
 
-/** Clerk's short-lived token. Fails if the person has signed out meanwhile. */
+/** Clerk's short-lived token. Fails if the person's sign-in has ended meanwhile. */
 export async function tokenFrom(auth: Auth): Promise<string> {
   const token = await auth.getToken();
-  if (!token) throw new Error("Not signed in");
+  if (!token) throw new CheckInsError("signed-out", "Not signed in");
   return token;
 }
 

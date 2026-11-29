@@ -240,18 +240,58 @@ describe("CalendarView", () => {
       );
       renderInApp(<CalendarView />);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your check-ins");
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Couldn’t load your check-ins");
+      expect(alert).toHaveTextContent("Something went wrong on our side. Try again in a moment.");
       fail = false;
       fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
 
       expect(await screen.findByRole("heading", { name: "November 2026" })).toBeInTheDocument();
     });
+
+    it("says when Embr can't be reached at all", async () => {
+      server.use(http.get(`${API_URL}/v1/check-ins`, () => HttpResponse.error()));
+      renderInApp(<CalendarView />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn’t reach Embr. Check your internet connection, then try again.",
+      );
+    });
+
+    it("says so, keeping the check-in, when deleting it fails", async () => {
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, () => HttpResponse.json([apiCheckIn(checkIn("2026-11-20", HARD))])),
+        http.delete(`${API_URL}/v1/check-ins/2026-11-20`, () => new HttpResponse(null, { status: 500 })),
+      );
+      renderInApp(<CalendarView />);
+      fireEvent.click(await screen.findByRole("button", { name: "Friday, November 20: hard day" }));
+
+      fireEvent.click(screen.getByRole("button", { name: /Delete this check-in/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn’t delete. Something went wrong on our side. Try again in a moment.",
+      );
+      expect(day("Friday, November 20")).toHaveAccessibleName("Friday, November 20: hard day");
+    });
+
+    it("asks to sign in again, instead of trying again, when the sign-in has expired", async () => {
+      server.use(http.get(`${API_URL}/v1/check-ins`, () => new HttpResponse(null, { status: 401 })));
+      renderInApp(<CalendarView />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Your sign-in has expired. Sign in again to see your check-ins.",
+      );
+      expect(screen.getByRole("link", { name: /Sign in/ })).toHaveAttribute("href", "/sign-in");
+      expect(screen.queryByRole("button", { name: /Try again/ })).not.toBeInTheDocument();
+    });
   });
 
-  it("waits for the browser before showing any days", () => {
+  it("shows the calendar's shape while waiting for the browser, and says it's loading", () => {
     const html = renderOnServer(<CalendarView />);
 
-    expect(html).toContain("aria-busy");
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Loading your check-ins");
     expect(html).not.toContain("November");
   });
 });

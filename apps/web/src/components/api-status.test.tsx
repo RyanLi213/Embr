@@ -9,7 +9,7 @@ import { ApiStatus } from "./api-status";
 
 // These tests use the real API client and real fetch. Only the network is fake (MSW),
 // so a bug anywhere between this component and the network would show up here.
-const HEALTH_URL = `${API_URL}/v1/health`;
+const HEALTH_URL = `${API_URL}/v1/health/ready`;
 
 describe("ApiStatus", () => {
   it("shows a checking message while waiting for the API", () => {
@@ -26,13 +26,13 @@ describe("ApiStatus", () => {
     expect(await screen.findByText("API: connected · Database: connected")).toBeInTheDocument();
   });
 
-  it("shows when the database is down but the API is up", async () => {
+  it("shows when the database is down but the API is up (the API answers 503)", async () => {
     const degraded: HealthResponse = {
       ...healthyResponse,
       status: "degraded",
       database: "unavailable",
     };
-    server.use(http.get(HEALTH_URL, () => HttpResponse.json(degraded)));
+    server.use(http.get(HEALTH_URL, () => HttpResponse.json(degraded, { status: 503 })));
 
     render(<ApiStatus />);
 

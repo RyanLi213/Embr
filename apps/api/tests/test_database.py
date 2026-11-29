@@ -10,14 +10,15 @@ from embr_api.core.config import Settings
 from embr_api.main import create_app
 
 
-def test_health_reports_the_database_as_connected(database_url: str) -> None:
+def test_ready_reports_the_database_as_connected(database_url: str) -> None:
     settings = Settings(database_url=database_url)
 
     with TestClient(create_app(settings)) as client:
-        body = client.get("/v1/health").json()
+        response = client.get("/v1/health/ready")
 
-    assert body["status"] == "ok"
-    assert body["database"] == "connected"
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["database"] == "connected"
 
 
 def test_migrations_enable_pgvector(database_url: str) -> None:

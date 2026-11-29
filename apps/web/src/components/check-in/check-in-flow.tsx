@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { dayLabel } from "@/lib/calendar";
 import { type CheckIn, NOTE_LIMIT } from "@/lib/check-in";
 import { FLARE_QUESTION, QUESTIONS, type QuestionKey } from "@/lib/check-in-questions";
+import { type Problem, problemOf, problemText } from "@/lib/problems";
 import { useAccount } from "@/lib/use-account";
 import { useCheckInActions } from "@/lib/use-check-in-actions";
 
@@ -59,7 +60,8 @@ export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: 
   const [flare, setFlare] = useState<boolean | undefined>(initial?.flare);
   const [note, setNote] = useState(initial?.note ?? "");
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  // What went wrong with the last save, if it failed
+  const [saveProblem, setSaveProblem] = useState<Problem | null>(null);
   const signedIn = useAccount().status === "signed-in";
   const { save } = useCheckInActions();
 
@@ -85,14 +87,14 @@ export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: 
     // Saving to an account takes a moment: one tap is enough
     if (saving) return;
     setSaving(true);
-    setSaveFailed(false);
+    setSaveProblem(null);
     try {
       // Saving checks the rules again, including that every answer is there
       await save({ date, ...answers, flare, note } as CheckIn);
       onSaved();
-    } catch {
+    } catch (error) {
       // Nothing is lost: the answers stay on screen to try again
-      setSaveFailed(true);
+      setSaveProblem(problemOf(error));
       setSaving(false);
     }
   }
@@ -198,10 +200,10 @@ export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: 
           </>
         )}
 
-        {saveFailed && (
+        {saveProblem && (
           <p role="alert" className="mt-5 rounded-2xl bg-[#fdeaed] px-4 py-3 font-bold text-destructive">
             {signedIn
-              ? "Couldn’t save. Check your connection and try again. Your answers are still here."
+              ? `Couldn’t save. ${problemText(saveProblem, "save your check-in")} Your answers are still here.`
               : "We couldn’t save your check-in in this browser. Your answers are still here, so try again, or check that this browser lets websites save data."}
           </p>
         )}
