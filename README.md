@@ -4,6 +4,8 @@
 
 A daily companion app for people living with arthritis.
 
+Try it: https://embr-lovat.vercel.app (an early prototype; no sign-up needed).
+
 ## Why
 
 Hundreds of millions of people live with arthritis, but most of living with it happens at home, between short doctor visits, with little day-to-day support. Embr helps people track how they feel, plan their days around the illness, and get support when they need it.
@@ -12,9 +14,10 @@ Rheumatoid arthritis (RA) and osteoarthritis (OA) come first.
 
 ## What it does
 
-- **Quick daily check-in:** pain, stiffness, fatigue and mood in a few taps, with big buttons that are easy on sore hands.
-- **Calendar:** good days, bad days and flares at a glance, with "your patterns suggest" insights once enough days are logged.
-- **Doctor visit report:** a one-page summary of recent symptoms and triggers, plus questions to ask.
+- **Quick daily check-in:** a few taps to log your pain, stiffness, energy and mood, with big buttons that are easy on sore hands.
+- **Calendar:** see your good days, hard days and flare days at a glance. Missed a day? Add it within a week.
+- **No account needed:** try it right away. Sign in to keep your check-ins safe and see them on any device.
+- **Coming next:** insights from your own patterns, and a one-page summary to bring to doctor visits.
 
 ## Vision
 
@@ -52,7 +55,8 @@ Early development.
 
 - [x] Public website
 - [x] Web app and API foundation: Next.js, FastAPI, Postgres, tests and CI
-- [ ] Accounts, daily check-in and calendar
+- [x] Accounts, daily check-in and calendar, saved to your account
+- [x] Online, with automatic updates
 - [ ] Voice check-in
 - [ ] AI informant, community and exercise
 - [ ] Paid care tier
@@ -61,10 +65,10 @@ Early development.
 
 | Area | Technology |
 | --- | --- |
-| Web app | Next.js (React), TypeScript, Tailwind CSS, shadcn/ui |
+| Web app | Next.js (React), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query |
 | Mobile app (planned) | Expo (React Native) |
 | Backend | FastAPI (Python), SQLAlchemy, Alembic |
-| Database | PostgreSQL with pgvector |
+| Database | PostgreSQL 18 with pgvector (Neon online) |
 | Sign-in | Clerk |
 | Infrastructure | Docker, Google Cloud Run, Terraform, GitHub Actions, Vercel |
 | AI tooling | LangGraph, Langfuse |
@@ -106,8 +110,10 @@ pnpm --filter @embr/api dev
 # Run the public website at http://localhost:4173
 python -m http.server 4173 --directory apps/web/website
 
-# Check everything, exactly as CI does (needs Docker running)
+# Check everything CI checks (needs Docker running). Here the end-to-end
+# tests use the dev server; CI tests a production build, like this:
 pnpm check
+CI=1 pnpm test:e2e
 
 # Make a production build
 pnpm build
