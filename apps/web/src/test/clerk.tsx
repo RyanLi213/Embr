@@ -57,6 +57,7 @@ export const fakeClerkModule = {
   useAuth: () => ({
     isLoaded: state.loaded,
     isSignedIn: state.loaded ? Boolean(state.user) : undefined,
+    userId: state.loaded ? (state.user ? "user_test" : null) : undefined,
     sessionId: state.user ? "sess_test" : null,
     getToken: fakeClerk.getToken,
   }),

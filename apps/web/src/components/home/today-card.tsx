@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowRight, Check, RotateCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { Kicker } from "@/components/shell/page";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { monthOf } from "@/lib/calendar";
 import { summaryOf } from "@/lib/check-in-questions";
 import { toDateKey } from "@/lib/today";
 import { useCheckIns } from "@/lib/use-check-ins";
@@ -13,10 +14,10 @@ import { cn } from "@/lib/utils";
 
 /** The big card on home: an invitation to check in, or a "done" note once saved. */
 export function TodayCard() {
-  const checkIns = useCheckIns();
   const hour = useCurrentHour();
-  const ready = checkIns !== null && hour !== null;
-  const saved = ready ? checkIns[toDateKey(hour)] : undefined;
+  const state = useCheckIns(hour === null ? [] : [monthOf(hour)]);
+  const ready = hour !== null && state.status !== "loading";
+  const saved = hour !== null && state.status === "ready" ? state.checkIns[toDateKey(hour)] : undefined;
 
   return (
     <section
@@ -33,14 +34,30 @@ export function TodayCard() {
         className="absolute -top-[100px] right-2.5 size-[250px] rounded-full border border-white/60"
       />
 
-      {/* Fades in once this browser's check-ins are known, instead of flashing the wrong card */}
+      {/* Fades in once the check-ins are known, instead of flashing the wrong card */}
       <div
         className={cn(
           "relative z-10 w-full max-w-[600px] transition-opacity duration-300",
           ready ? "opacity-100" : "opacity-0",
         )}
       >
-        {saved ? (
+        {state.status === "failed" ? (
+          <>
+            <Kicker>Today’s check-in</Kicker>
+            <h2
+              id="today-heading"
+              className="mt-2 mb-2 max-w-[560px] text-[29px] leading-[1.1] font-extrabold tracking-[-0.025em] md:text-[clamp(28px,3vw,38px)]"
+            >
+              Couldn’t load your check-ins
+            </h2>
+            <p className="mb-6 max-w-[550px] text-base leading-[1.55] text-muted-foreground md:text-[17px]">
+              Check your connection, then try again.
+            </p>
+            <Button size="xl" variant="outline" className="bg-white" onClick={state.retry}>
+              <RotateCw aria-hidden /> Try again
+            </Button>
+          </>
+        ) : saved ? (
           <>
             <Kicker className="flex items-center gap-1.5">
               <Check aria-hidden className="size-4" /> Check-in complete

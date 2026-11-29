@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
-import { renderToString } from "react-dom/server";
+import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckIn } from "@/lib/check-in";
 import { saveCheckIn } from "@/lib/store-load-check-in";
+import { renderInApp, renderOnServer } from "@/test/render";
 
 import { WeekStrip } from "./week-strip";
 
@@ -35,7 +35,7 @@ describe("WeekStrip", () => {
     saveCheckIn(checkIn("2026-11-17", { flare: true })); // Tuesday: a flare
     saveCheckIn(checkIn("2026-11-18", { pain: 5, stiffness: 5, energy: 1, mood: 1, overall: 1 }));
 
-    render(<WeekStrip />);
+    renderInApp(<WeekStrip />);
     const days = within(screen.getByRole("list", { name: "This week" })).getAllByRole("listitem");
 
     expect(days[0]).toHaveTextContent("Monday: good day");
@@ -48,7 +48,7 @@ describe("WeekStrip", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 18, 9)); // a Wednesday
 
-    render(<WeekStrip />);
+    renderInApp(<WeekStrip />);
     const days = within(screen.getByRole("list", { name: "This week" })).getAllByRole("listitem");
 
     expect(days).toHaveLength(7);
@@ -59,7 +59,7 @@ describe("WeekStrip", () => {
   });
 
   it("shows plain dots on the server, before the visitor's date is known", () => {
-    const html = renderToString(<WeekStrip />);
+    const html = renderOnServer(<WeekStrip />);
 
     expect(html).toContain("This week");
     expect(html).not.toContain("Today");
