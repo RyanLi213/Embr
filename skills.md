@@ -76,7 +76,7 @@ The database schema only changes through Alembic migrations in `apps/api/migrati
 
 ## Run all checks
 
-Each check below can be run on its own, from the repo root. Run the one that matches what you changed while you work, fastest first. Before calling a change done, run all of them at once with `pnpm check` (Docker Desktop must be running): it runs every check CI runs, in the same order, and stops at the first failure.
+Each check below can be run on its own, from the repo root. Run the one that matches what you changed while you work, fastest first. Before calling a change done, run all of them at once with `pnpm check` (Docker Desktop must be running): it runs every check CI runs, in the same order, and stops at the first failure. One difference: here its end-to-end tests use the dev server, while CI uses a production build. So for any change in `apps/web`, also run the end-to-end tests the CI way (below).
 
 What each check is and why it exists: [docs/testing.md](docs/testing.md).
 
@@ -139,6 +139,7 @@ pnpm test:e2e
 
 - **Checks:** Playwright clicks through the real app in Chromium (browser → web app → API → database), and axe checks every page for accessibility (WCAG 2.1 AA) at computer and phone size.
 - **Run after:** changing a page, the menu, or anything a user journey depends on. `pnpm --filter @embr/web test:e2e <name>` runs one file.
+- **The CI way:** `CI=1 pnpm test:e2e` makes a production build first (`next build`, as Vercel and CI do), then tests that. The dev server never builds pages ahead of time, so some errors only show up here: the check-in page once broke Vercel's build while every dev-server test passed.
 - **If it fails:** "can't connect" means Docker isn't running or `pnpm db:up` wasn't run. A timeout on the very first page is usually the dev server compiling; run again. Each failure saves a trace under `apps/web/test-results/` to replay with `pnpm --filter @embr/web exec playwright show-trace <trace.zip>`.
 
 ### If the web app shows a Next.js error after installing packages

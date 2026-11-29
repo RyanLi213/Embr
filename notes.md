@@ -24,6 +24,10 @@ though the problem was on our side.
 - **Deploy order:** Vercel's Deployment Checks hold the website until the
   "Deploy API" job passes (one setting, no secrets). If Vercel can't see that
   job: staged deploys plus `vercel promote` from GitHub Actions.
+  **Update (same day):** Vercel's list couldn't see our deploy job, so
+  `deploy.yml` now starts with Vercel's own status action, which posts
+  `Vercel - embr: api-deployed` (PR #9, still no secrets). That's the check
+  Vercel waits for.
 - **`terraform apply`** stays by hand, only when `infra/` changes: applying
   from GitHub would need permission to change almost anything in Google
   Cloud.

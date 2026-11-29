@@ -22,7 +22,7 @@ Open Docker Desktop, then run from the repo root:
 pnpm check
 ```
 
-This runs **every check that CI runs, in the same order**, and stops at the first failure. If it passes on your computer, it will pass on GitHub.
+This runs **every check that CI runs, in the same order**, and stops at the first failure. One gap: on your computer the end-to-end tests use the dev server, which never builds pages ahead of time, so a broken production build can still pass here (the check-in page once did). For changes in `apps/web`, also run `CI=1 pnpm test:e2e`, which tests a production build the way CI and Vercel do.
 
 ### What `pnpm check` does
 

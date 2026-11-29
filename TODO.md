@@ -33,14 +33,7 @@ request once CI passes.
   credits, started 2026-11-25): upgrade to a paid billing account, or Google
   switches the API off. The free monthly allowance still covers Embr after
   that.
-- [ ] `fix/website-waits-for-api` (branch made 2026-11-29): the deploy
-  workflow tells Vercel how the API deploy went (Vercel's own status action,
-  check name `Vercel - embr: api-deployed`), so Deployment Checks can keep the
-  new website back until the API is live. After the merge: add that check in
-  Vercel (Settings → Build and Deployment → Deployment Checks → Add Checks →
-  GitHub → Select checks to add)
-- [ ] Calendar month picker (asked 2026-11-28; its own small branch after
-  `fix/website-waits-for-api`): open a list of months and jump straight to one,
+- [ ] Calendar month picker (asked 2026-11-28; its own small branch, next): open a list of months and jump straight to one,
   instead of clicking the arrows 8 times to see 8 months ago
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
