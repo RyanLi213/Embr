@@ -147,7 +147,7 @@ The web test `api-status.test.tsx` sits between unit and integration: it uses th
 
 ## Every test, and what it protects
 
-**486 tests in total**: 283 web unit, 176 API, 27 end-to-end.
+**488 tests in total**: 283 web unit, 178 API, 27 end-to-end.
 
 Web unit tests never contact Clerk or the API: `src/test/clerk.tsx` is a fake Clerk that starts every test signed out, and `signInAs()` signs in a made-up person. `src/test/server.ts` is a fake API (MSW) with default answers for every route. `src/test/render.tsx` renders a screen inside the app's memory of loaded data (TanStack Query) and the Undo bar, fresh for each test.
 
@@ -171,7 +171,7 @@ Web unit tests never contact Clerk or the API: `src/test/clerk.tsx` is a fake Cl
 | `components/check-in/check-in-screen.test.tsx` | 17 | No check-in today starts the flow (yesterday's doesn't count); finishing shows the thank-you; an existing check-in shows today's answers and can be changed; coming back after finishing shows the answers, not the thank-you again (a bug the end-to-end test found); changing answers offers an Undo that puts the old ones back; deleting starts a new check-in; a past day (from the calendar) shows that day, opens straight into changing when asked, can be checked in within 7 days and goes back to the calendar, and is too long ago after that; a future or made-up day counts as today; signed in, today comes from the account, and a failed load says so; nothing shows on the server; the card's grey shapes show while waiting |
 | `components/home/today-card.test.tsx` | 5 | The card invites a check-in, or shows today as done with its summary; it stays hidden on the server instead of flashing the wrong card; signed in, today comes from the account, and a failed load says so and tries again; grey shapes while loading, and a failed load says what went wrong |
 | `proxy.test.ts` | 5 | A first-time visitor opening home is sent to `/welcome`; a welcomed visitor sees home; other pages are never redirected; the proxy runs on every page (so Clerk knows who is signed in) but skips images and Next.js's own files |
-| `components/api-status.test.tsx` | 5 | The status message for loading, connected, database down, API unreachable, and API error |
+| `components/api-status.test.tsx` | 5 | The status message (from `/v1/health/ready`) for loading, connected, database down (a 503 answer), API unreachable, and API error |
 | `components/home/greeting.test.tsx` | 3 | Greets by time of day with today's date; changes when the hour turns without a reload; starts hidden on the server, which can't know the visitor's time |
 | `components/home/week-strip.test.tsx` | 3 | Shows this week from Monday with today marked and described for screen readers; colours each day by its check-in (good, flare, hard); shows plain dots on the server |
 | `components/brand/brand.test.tsx` | 4 | The logo links home and is read as "embr"; the decorative mascot is hidden from screen readers; the mascot keeps its shape; the landscape is hidden from screen readers |
@@ -188,10 +188,10 @@ Web unit tests never contact Clerk or the API: `src/test/clerk.tsx` is a fake Cl
 
 | File | Tests | Protects |
 | --- | --- | --- |
-| `test_health.py` | 2 | `/v1/health` still answers when the database is down (reports "degraded"); unversioned paths like `/health` don't exist |
+| `test_health.py` | 4 | With the database down, `/v1/health/live` still answers 200 (the API is running) and `/v1/health/ready` answers 503 ("degraded"), so a monitor that only reads the status code notices; the old `/v1/health` is gone; unversioned paths like `/health/live` don't exist |
 | `test_cors.py` | 4 | The browser may call the API from the web app's address, including the browser's "may I?" preflight request; other websites are blocked; a typo in the default setting is caught |
 | `test_auth.py` | 10 | The sign-in token check, with a made-up signing key (no internet): a valid token says who is signed in; expired, wrong-Clerk-app, wrong-website, no-website, no-person and forged tokens are all refused; `/v1/me` answers 401 without a valid token and never says which check failed; 503 when sign-in isn't set up; the real checker uses our Clerk app and websites and is reused |
-| `test_database.py` | 3 | **Integration**, with a real Postgres: health reports the database as connected; the migrations switch on pgvector and create the `users` table with a unique Clerk ID |
+| `test_database.py` | 3 | **Integration**, with a real Postgres: `/v1/health/ready` answers 200 with the database connected; the migrations switch on pgvector and create the `users` table with a unique Clerk ID |
 | `test_database_url.py` | 7 | Neon's address works as Neon hands it out: it's turned into the form our database driver needs, addresses already in that form are left alone, the short `postgres://` form is accepted, and saved statements are switched off only on Neon's pooled address |
 | `test_me.py` | 4 | **Integration**, `GET /v1/me` with a real Postgres: the first visit saves the person; later visits update the same row (new email, phone, last seen) without a duplicate; two people get two rows; nothing is saved without a valid token |
 | `test_check_ins_table.py` | 29 | **Integration**, the `check_ins` table's own rules, straight on a real Postgres (a second safety net behind the API): answers outside 1 to 5, notes over 240 characters, missing values and a `questions_version` below 1 are refused; one check-in per person per day, but two people can share a day; a check-in must belong to a real person, and deleting a person deletes only their check-ins |

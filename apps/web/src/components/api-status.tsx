@@ -11,14 +11,18 @@ type Status =
   | { kind: "ok"; health: HealthResponse }
   | { kind: "error" };
 
-/** Asks the API if it's running and shows the answer. */
+/** Asks the API if it's ready (running, and its database answers) and shows the answer. */
 export function ApiStatus() {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
 
   useEffect(() => {
     api
-      .GET("/v1/health")
-      .then(({ data }) => setStatus(data ? { kind: "ok", health: data } : { kind: "error" }))
+      .GET("/v1/health/ready")
+      .then(({ data, error, response }) => {
+        // 503 means the API is running but its database isn't answering: still worth showing
+        const health = data ?? (response.status === 503 ? error : undefined);
+        setStatus(health ? { kind: "ok", health } : { kind: "error" });
+      })
       .catch(() => setStatus({ kind: "error" }));
   }, []);
 

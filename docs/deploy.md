@@ -49,7 +49,7 @@ Google Cloud project: `grand-magpie-515906-i0`. None of the names and addresses 
 | Push it | Uploads the image to Artifact Registry | Cloud Run can only pull images from there |
 | Migrate | Runs `alembic upgrade head` on Neon, from the new image | The database is updated before new code needs it. Safe to repeat |
 | Deploy | Points Cloud Run at the new image | Only the image changes; Terraform's settings stay |
-| Check | Calls `/v1/health` and fails unless it says `"status": "ok"` | `/v1/health` answers 200 even when the database is down, so the reply is read |
+| Check | Calls `/v1/health/ready` and fails unless it answers 200 for production | `/ready` answers 503 when the database is down, so a deploy that can't reach Neon fails |
 
 Watch it in the repo's **Actions** tab. To run it without a new commit: **Actions → Deploy API → Run workflow** (only works on `main`).
 
@@ -71,7 +71,7 @@ gcloud run services update embr-api --image "us-east4-docker.pkg.dev/grand-magpi
 
 If the change adds a migration, run it on Neon first (from `apps/api`): `uv run --env-file .env.production alembic upgrade head`.
 
-Then open https://embr-api-ofe5jagaaq-uk.a.run.app/v1/health. It should say `"status":"ok"` and `"database":"connected"`.
+Then open https://embr-api-ofe5jagaaq-uk.a.run.app/v1/health/ready. It should say `"status":"ok"` and `"database":"connected"`.
 
 ---
 
@@ -138,7 +138,7 @@ Website settings live in Vercel → **Settings → Environment Variables**. `NEX
 1. Reset the password in Neon and copy the new connection address.
 2. Google Cloud console → **Secret Manager** → **embr-database-url** → **New version** → paste it → **Add new version**.
 3. Cloud Run reads the secret when a copy of the API starts, so start fresh copies: **Actions → Deploy API → Run workflow** (or deploy by hand).
-4. Check `/v1/health` says `"database":"connected"`.
+4. Check `/v1/health/ready` says `"database":"connected"`.
 5. Update `apps/api/.env.production` on your laptop.
 
 ---

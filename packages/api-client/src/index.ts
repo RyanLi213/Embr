@@ -2,7 +2,7 @@ import createClient from "openapi-fetch";
 
 import type { components, paths } from "./schema";
 
-/** The shape of the health endpoint's answer, taken from the API's own spec. */
+/** What `/v1/health/ready` answers: whether the API and its database work. Taken from the API's own spec. */
 export type HealthResponse = components["schemas"]["HealthResponse"];
 
 /** One saved check-in, as the API sends it back */

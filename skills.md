@@ -20,7 +20,7 @@ models/        SQLAlchemy table definitions
 schemas/       Pydantic shapes for data in and out (this is where validation lives)
 ```
 
-`/v1/health` is the reference example: `routes/health.py` → `services/health.py` → `repositories/health.py`, with `schemas/health.py`.
+`/v1/health/ready` is the reference example: `routes/health.py` → `services/health.py` → `repositories/health.py`, with `schemas/health.py`.
 
 ### Steps
 

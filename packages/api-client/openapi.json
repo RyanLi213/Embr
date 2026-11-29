@@ -5,16 +5,47 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/v1/health": {
+    "/v1/health/live": {
       "get": {
         "tags": [
           "health"
         ],
-        "summary": "Check that the API and its database are running",
-        "operationId": "read_health_v1_health_get",
+        "summary": "Check that the API is running",
+        "operationId": "read_live_v1_health_live_get",
         "responses": {
           "200": {
             "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Check that the API can reach its database",
+        "operationId": "read_ready_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The API is running, but its database doesn't answer",
             "content": {
               "application/json": {
                 "schema": {
@@ -566,7 +597,23 @@
           "environment",
           "version"
         ],
-        "title": "HealthResponse"
+        "title": "HealthResponse",
+        "description": "Whether the API can do its job: it's running and its database answers."
+      },
+      "LiveResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "LiveResponse",
+        "description": "The API is running. Says nothing about the database."
       },
       "UserResponse": {
         "properties": {

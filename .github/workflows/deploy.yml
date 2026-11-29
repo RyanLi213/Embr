@@ -81,10 +81,10 @@ jobs:
       - name: Deploy to Cloud Run
         run: gcloud run services update "$SERVICE" --image "$IMAGE:$TAG" --region "$REGION" --quiet
 
-      # /v1/health answers 200 even when the database is down, so read the reply
+      # /v1/health/ready answers 503 when the database is down, so --fail catches it
       - name: Check the API and its database answer
         run: |
           url="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
-          body="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$url/v1/health")"
+          body="$(curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors "$url/v1/health/ready")"
           echo "$body"
           echo "$body" | jq --exit-status '.status == "ok" and .environment == "production"'
