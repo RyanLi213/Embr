@@ -336,12 +336,12 @@ Names about the purpose, not the size:
 Not in Embr yet: load testing (k6), pretending thousands of people use the app
 at once and measuring how fast it stays.
 
-## 2026-11-22: A nice screen for first-time visitors (to do)
+## 2026-11-22: A nice screen for first-time visitors (to do, in TODO.md)
 
 Give people a nice screen the first time they visit Embr. Use the welcome page
 we already have (`/welcome`) and work on making it nicer.
 
-## 2026-11-22: Write a test for the Page helper (to do)
+## 2026-11-22: Write a test for the Page helper (to do, in TODO.md)
 
 Write a unit test for `Page` in `apps/web/src/components/shell/page.tsx`, the
 last uncovered line in the web app's coverage. It's uncovered because only the

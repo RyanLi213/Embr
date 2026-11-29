@@ -63,6 +63,12 @@ request once CI passes.
 - [ ] Calendar month picker (asked 2026-11-28; its own small branch after
   `fix/errors-and-health`): open a list of months and jump straight to one,
   instead of clicking the arrows 8 times to see 8 months ago
+- [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
+  work on the welcome page we already have (`/welcome`)
+- [ ] Ryan writes a unit test for `Page` in
+  `apps/web/src/components/shell/page.tsx` himself (from `notes.md`,
+  2026-11-22): the last uncovered line in the web app, a good first test to
+  write
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
