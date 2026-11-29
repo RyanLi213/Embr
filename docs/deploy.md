@@ -39,7 +39,7 @@ Google Cloud project: `grand-magpie-515906-i0`. None of the names and addresses 
 ## How a change goes live
 
 1. Merge a pull request into `main`.
-2. **Website:** Vercel builds `main` and puts it live within about a minute.
+2. **Website:** Vercel builds `main` within about a minute, but keeps it back until the API deploy below has passed (Vercel's **Deployment Checks**, waiting for the check `Vercel - embr: api-deployed`), so the website never goes live before the API it needs. If a build is ever stuck waiting: Vercel → **Deployments** → that build → **Force Promote**.
 3. **API:** when CI passes on `main`, `.github/workflows/deploy.yml` runs:
 
 | Step | What it does | Why |

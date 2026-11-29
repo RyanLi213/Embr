@@ -18,6 +18,8 @@ concurrency:
 permissions:
   contents: read
   id-token: write # lets the job ask GitHub for a signed token, to log in to Google
+  statuses: write # lets it post "how the deploy went" on the commit, for Vercel
+  actions: read # lets that step read whether the job's steps passed
 
 env:
   # None of these are secret (see infra/outputs.tf)
@@ -39,6 +41,15 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      # Tells Vercel how this deploy goes: "pending" now, then "success" or
+      # "failure" when the job ends. Vercel's Deployment Checks keep the new
+      # website back until it says success, so the website never goes live
+      # before the API it needs. Vercel's own action; no secrets.
+      - name: Tell Vercel how the API deploy goes
+        uses: vercel/repository-dispatch/actions/status@v1
+        with:
+          name: "Vercel - embr: api-deployed"
+
       - name: Check out the code CI tested
         uses: actions/checkout@v5
         with:
