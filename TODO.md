@@ -48,12 +48,18 @@ request once CI passes.
   - Split `/v1/health` into `/v1/health/live` (always 200) and
     `/v1/health/ready` (503 when the database is down), and remove the old
     route
-  - The website waits for the API: Vercel stops going live on its own from
-    `main`, and the deploy workflow tells it to once `/ready` answers (pull
-    request previews unchanged)
+  - The website waits for the API (decided 2026-11-29, no code): Vercel's
+    Deployment Checks hold each production build until GitHub's "Deploy API"
+    job passes. If Vercel can't see that job, switch to staged production
+    deploys plus `vercel promote` from GitHub Actions (needs a Vercel token).
   - A Google Cloud uptime check on `/ready` every 15 minutes that emails Ryan
     when it fails and when it recovers (about 60% of Neon's free compute; the
-    alert rule costs cents a month)
+    alert rule is about $0.10 US a month)
+  - Built and committed 2026-11-29 (488 tests pass). Next: Ryan writes the
+    pull request, pushes and merges. After the API deploy: `terraform apply`
+    in `infra/` (switches the uptime email on; before the deploy `/ready`
+    isn't online, so it would email straight away), then turn on Deployment
+    Checks in Vercel (Settings → Deployment Checks → "Deploy API")
 - [ ] Calendar month picker (asked 2026-11-28; its own small branch after
   `fix/errors-and-health`): open a list of months and jump straight to one,
   instead of clicking the arrows 8 times to see 8 months ago
