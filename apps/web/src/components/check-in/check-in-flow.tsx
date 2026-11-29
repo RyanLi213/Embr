@@ -5,9 +5,11 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Kicker } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
+import { dayLabel } from "@/lib/calendar";
 import { type CheckIn, NOTE_LIMIT } from "@/lib/check-in";
 import { FLARE_QUESTION, QUESTIONS, type QuestionKey } from "@/lib/check-in-questions";
-import { saveCheckIn } from "@/lib/store-load-check-in";
+import { useAccount } from "@/lib/use-account";
+import { useCheckInActions } from "@/lib/use-check-in-actions";
 
 import { AnswerOptions } from "./answer-options";
 import { BackLink } from "./back-link";
@@ -31,6 +33,8 @@ const HELP = "mb-6 text-base leading-[1.55] text-muted-foreground md:text-[17px]
 type CheckInFlowProps = {
   /** The day this check-in is for, as YYYY-MM-DD */
   date: string;
+  /** A day before today (opened from the calendar): says which day, since the questions say "today" */
+  isPast?: boolean;
   /** The day's saved check-in, when changing answers: the flow starts with them picked */
   initial?: CheckIn;
   onSaved: () => void;
@@ -39,7 +43,7 @@ type CheckInFlowProps = {
 };
 
 /** The daily check-in: one question per screen, then an optional note. */
-export function CheckInFlow({ date, initial, onSaved, onExit }: CheckInFlowProps) {
+export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: CheckInFlowProps) {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(() =>
     initial
@@ -54,7 +58,10 @@ export function CheckInFlow({ date, initial, onSaved, onExit }: CheckInFlowProps
   );
   const [flare, setFlare] = useState<boolean | undefined>(initial?.flare);
   const [note, setNote] = useState(initial?.note ?? "");
+  const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const signedIn = useAccount().status === "signed-in";
+  const { save } = useCheckInActions();
 
   const headingId = useId();
   const noteId = useId();
@@ -74,13 +81,19 @@ export function CheckInFlow({ date, initial, onSaved, onExit }: CheckInFlowProps
     setStep(next);
   }
 
-  function finish() {
+  async function finish() {
+    // Saving to an account takes a moment: one tap is enough
+    if (saving) return;
+    setSaving(true);
+    setSaveFailed(false);
     try {
-      // saveCheckIn checks the rules again, including that every answer is there
-      saveCheckIn({ date, ...answers, flare, note } as CheckIn);
+      // Saving checks the rules again, including that every answer is there
+      await save({ date, ...answers, flare, note } as CheckIn);
       onSaved();
     } catch {
+      // Nothing is lost: the answers stay on screen to try again
       setSaveFailed(true);
+      setSaving(false);
     }
   }
 
@@ -92,7 +105,7 @@ export function CheckInFlow({ date, initial, onSaved, onExit }: CheckInFlowProps
     <div className="mx-auto max-w-[860px]">
       <div className="mb-5 flex items-center gap-3 md:gap-5">
         {step === 0 && !onExit ? (
-          <BackLink />
+          <BackLink href={isPast ? "/calendar" : "/"} />
         ) : (
           <Button
             variant="ghost"
@@ -115,6 +128,16 @@ export function CheckInFlow({ date, initial, onSaved, onExit }: CheckInFlowProps
           </div>
         </div>
       </div>
+
+      {isPast && (
+        <p className="mb-4 rounded-2xl bg-[#fff7e8] px-4 py-3 text-[#78604f]">
+          <span className="font-extrabold">
+            {initial ? "Changing your check-in for " : "Checking in for "}
+            {dayLabel(date)}
+          </span>
+          {!initial && <> · Answer for how that day was, as best you remember.</>}
+        </p>
+      )}
 
       <section className="rounded-[28px] border border-border bg-card px-[22px] py-7 shadow-[0_12px_35px_rgb(118_72_30/0.06)] md:px-12 md:py-11">
         {question && (
@@ -177,15 +200,27 @@ export function CheckInFlow({ date, initial, onSaved, onExit }: CheckInFlowProps
 
         {saveFailed && (
           <p role="alert" className="mt-5 rounded-2xl bg-[#fdeaed] px-4 py-3 font-bold text-destructive">
-            We couldn’t save your check-in in this browser. Your answers are still here, so try
-            again, or check that this browser lets websites save data.
+            {signedIn
+              ? "Couldn’t save. Check your connection and try again. Your answers are still here."
+              : "We couldn’t save your check-in in this browser. Your answers are still here, so try again, or check that this browser lets websites save data."}
           </p>
         )}
 
         <div className="mt-7">
           {step === NOTE_STEP ? (
-            <Button size="2xl" className="w-full md:w-auto" onClick={finish}>
-              Finish check-in <Check aria-hidden />
+            <Button
+              size="2xl"
+              className="w-full md:w-auto"
+              disabled={saving}
+              onClick={() => void finish()}
+            >
+              {saving ? (
+                "Saving…"
+              ) : (
+                <>
+                  Finish check-in <Check aria-hidden />
+                </>
+              )}
             </Button>
           ) : (
             <Button

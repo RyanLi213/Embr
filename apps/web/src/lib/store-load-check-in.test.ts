@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckIn } from "./check-in";
 import {
+  deleteCheckIns,
   loadCheckIns,
   saveCheckIn,
   STORAGE_KEY,
@@ -94,6 +95,41 @@ describe("check-in storage", () => {
       throw new Error("storage is full");
     });
     expect(() => saveCheckIn(checkIn("2026-11-22"))).toThrow();
+  });
+});
+
+describe("deleting check-ins", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("deletes the days given and keeps the rest", () => {
+    saveCheckIn(checkIn("2026-11-20"));
+    saveCheckIn(checkIn("2026-11-21"));
+    saveCheckIn(checkIn("2026-11-22"));
+
+    deleteCheckIns(["2026-11-20", "2026-11-22", "2026-11-01"]); // a day that isn't there is fine
+
+    expect(Object.keys(loadCheckIns())).toEqual(["2026-11-21"]);
+  });
+
+  it("leaves nothing behind once every day is gone", () => {
+    saveCheckIn(checkIn("2026-11-20"));
+
+    deleteCheckIns(["2026-11-20"]);
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("tells listeners", () => {
+    saveCheckIn(checkIn("2026-11-20"));
+    const onChange = vi.fn();
+    const stop = subscribeToCheckIns(onChange);
+
+    deleteCheckIns(["2026-11-20"]);
+
+    expect(onChange).toHaveBeenCalledOnce();
+    stop();
   });
 });
 

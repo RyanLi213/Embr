@@ -43,6 +43,18 @@ export function saveCheckIn(checkIn: CheckIn): void {
 }
 
 /**
+ * Deletes these days' check-ins from this browser: a guest deleting one, or
+ * days that have moved into the account. Days that aren't there are fine.
+ */
+export function deleteCheckIns(dates: readonly string[]): void {
+  const checkIns = loadCheckIns();
+  for (const date of dates) delete checkIns[date];
+  if (Object.keys(checkIns).length === 0) localStorage.removeItem(STORAGE_KEY);
+  else localStorage.setItem(STORAGE_KEY, JSON.stringify(checkIns));
+  listeners.forEach((onChange) => onChange());
+}
+
+/**
  * Calls `onChange` whenever check-ins change: after a save on this page, or
  * in another tab of the same browser. Returns a function that stops it.
  */

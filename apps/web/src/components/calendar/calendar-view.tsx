@@ -3,9 +3,10 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { LoadFailed } from "@/components/check-in/load-failed";
 import { addMonths, monthOf } from "@/lib/calendar";
 import { toDateKey } from "@/lib/today";
-import { useCheckIns } from "@/lib/use-check-ins";
+import { useCheckIns, usePrefetchMonth } from "@/lib/use-check-ins";
 import { useCurrentHour } from "@/lib/use-current-hour";
 
 import { DayDetails } from "./day-details";
@@ -14,9 +15,12 @@ import { MonthGrid } from "./month-grid";
 /** The month calendar and the picked day's details, side by side on computers. */
 export function CalendarView() {
   const hour = useCurrentHour();
-  const checkIns = useCheckIns();
   // How many months back from this one, and the day that was tapped, if any
   const [monthsBack, setMonthsBack] = useState(0);
+  const month = hour === null ? null : addMonths(monthOf(hour), -monthsBack);
+  const state = useCheckIns(month ? [month] : []);
+  // Get the month before ready too, so going back shows it straight away
+  usePrefetchMonth(month ? addMonths(month, -1) : null);
   const [picked, setPicked] = useState<string | null>(null);
   const details = useRef<HTMLElement>(null);
 
@@ -29,10 +33,13 @@ export function CalendarView() {
   }
 
   // Saved check-ins and today's date are only known in the browser
-  if (hour === null || checkIns === null) return <div aria-busy className="min-h-[520px]" />;
+  if (hour === null || month === null || state.status === "loading") {
+    return <div aria-busy className="min-h-[520px]" />;
+  }
+  if (state.status === "failed") return <LoadFailed onRetry={state.retry} />;
 
+  const { checkIns } = state;
   const today = toDateKey(hour);
-  const month = addMonths(monthOf(hour), -monthsBack);
   // Until a day is tapped, this month shows today, and other months show nothing
   const selected = picked ?? (monthsBack === 0 ? today : null);
 

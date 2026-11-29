@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { renderToString } from "react-dom/server";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckIn } from "@/lib/check-in";
-import { saveCheckIn } from "@/lib/store-load-check-in";
+import { loadCheckIns, saveCheckIn } from "@/lib/store-load-check-in";
+import { signInAs } from "@/test/clerk";
+import { renderInApp, renderOnServer } from "@/test/render";
+import { API_URL, apiCheckIn, server } from "@/test/server";
 
 import { CalendarView } from "./calendar-view";
 
@@ -42,7 +45,7 @@ describe("CalendarView", () => {
   });
 
   it("opens on this month, showing today", () => {
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
 
     expect(screen.getByRole("heading", { name: "November 2026" })).toBeInTheDocument();
     expect(day("Sunday, November 22")).toHaveAccessibleName(
@@ -57,7 +60,7 @@ describe("CalendarView", () => {
     saveCheckIn(checkIn("2026-11-21"));
     saveCheckIn(checkIn("2026-11-20", HARD));
     saveCheckIn(checkIn("2026-11-09", { flare: true }));
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
 
     expect(day("Saturday, November 21")).toHaveAccessibleName("Saturday, November 21: good day");
     expect(day("Friday, November 20")).toHaveAccessibleName("Friday, November 20: hard day");
@@ -72,7 +75,7 @@ describe("CalendarView", () => {
     { name: "flare", answers: { flare: true }, heading: "A flare day" },
   ])("names a $name day", ({ answers, heading }) => {
     saveCheckIn(checkIn("2026-11-20", answers));
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
 
     fireEvent.click(day("Friday, November 20"));
     expect(dayHeading()).toHaveTextContent(heading);
@@ -80,7 +83,7 @@ describe("CalendarView", () => {
 
   it("shows a past day's answers and note when it is tapped", () => {
     saveCheckIn(checkIn("2026-11-20", { ...HARD, note: "Felt better after a warm shower" }));
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
 
     fireEvent.click(day("Friday, November 20"));
 
@@ -92,40 +95,92 @@ describe("CalendarView", () => {
     expect(within(panel).getByText("Pain").nextSibling).toHaveTextContent("Loud");
     expect(within(panel).getByText("Overall").nextSibling).toHaveTextContent("Rough edges");
     expect(panel).toHaveTextContent("Note: “Felt better after a warm shower”");
-    // Only today's check-in can be opened again
-    expect(within(panel).queryByRole("link")).not.toBeInTheDocument();
+    // Any day's answers can be changed, opening the check-in for that day
+    expect(within(panel).getByRole("link", { name: /Change answers/ })).toHaveAttribute(
+      "href",
+      "/check-in?date=2026-11-20&change=1",
+    );
+    expect(within(panel).getByRole("button", { name: /Delete this check-in/ })).toBeInTheDocument();
   });
 
   it("scrolls the details into view after a tap, for phones", () => {
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
 
     fireEvent.click(day("Thursday, November 19"));
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   });
 
-  it("offers today's check-in once it is done", () => {
+  it("lets today's check-in be changed once it is done", () => {
     saveCheckIn(checkIn("2026-11-22"));
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
 
     expect(dayHeading()).toHaveTextContent("A good day");
-    expect(screen.getByRole("link", { name: "View today’s check-in" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Change answers/ })).toHaveAttribute(
       "href",
-      "/check-in",
+      "/check-in?date=2026-11-22&change=1",
     );
   });
 
-  it("says so when a past day has no check-in", () => {
-    render(<CalendarView />);
+  it("offers a check-in for a day missed in the last 7 days, and says why", () => {
+    renderInApp(<CalendarView />);
 
-    fireEvent.click(day("Thursday, November 19"));
+    fireEvent.click(day("Sunday, November 15")); // 7 days ago: the last one allowed
 
     expect(dayHeading()).toHaveTextContent("No check-in");
-    expect(details()).toHaveTextContent("There isn’t a check-in for this day.");
-    expect(screen.queryByRole("link", { name: "Check in now" })).not.toBeInTheDocument();
+    expect(details()).toHaveTextContent(
+      "Missed this day? You can still check in for any of the last 7 days.",
+    );
+    expect(screen.getByRole("link", { name: /Check in for Sunday, November 15/ })).toHaveAttribute(
+      "href",
+      "/check-in?date=2026-11-15",
+    );
+  });
+
+  it("says a day with no check-in is too long ago after 7 days", () => {
+    renderInApp(<CalendarView />);
+
+    fireEvent.click(day("Saturday, November 14")); // 8 days ago
+
+    expect(details()).toHaveTextContent(
+      "There isn’t a check-in for this day. You can only check in for the last 7 days.",
+    );
+    expect(within(details()).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("deletes a day's check-in after asking, and can undo it", async () => {
+    saveCheckIn(checkIn("2026-11-20", HARD));
+    renderInApp(<CalendarView />);
+    fireEvent.click(day("Friday, November 20"));
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete this check-in/ }));
+    expect(screen.getByRole("group", { name: "Delete your check-in for Friday, November 20?" })).toBeInTheDocument();
+    // Focus goes to the safe answer
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+
+    await waitFor(() => expect(loadCheckIns()["2026-11-20"]).toBeUndefined());
+    expect(day("Friday, November 20")).toHaveAccessibleName("Friday, November 20: no check-in");
+    expect(screen.getByRole("status")).toHaveTextContent("Check-in for Friday, November 20 deleted.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(loadCheckIns()["2026-11-20"]).toEqual(checkIn("2026-11-20", HARD)));
+    expect(day("Friday, November 20")).toHaveAccessibleName("Friday, November 20: hard day");
+  });
+
+  it("keeps the check-in when deleting is cancelled", () => {
+    saveCheckIn(checkIn("2026-11-20"));
+    renderInApp(<CalendarView />);
+    fireEvent.click(day("Friday, November 20"));
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete this check-in/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(loadCheckIns()["2026-11-20"]).toBeDefined();
+    expect(screen.getByRole("button", { name: /Delete this check-in/ })).toBeInTheDocument();
   });
 
   it("doesn't let future days be picked", () => {
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
 
     expect(day("Monday, November 23")).toBeDisabled();
     expect(day("Monday, November 23")).toHaveAccessibleName("Monday, November 23: still to come");
@@ -133,7 +188,7 @@ describe("CalendarView", () => {
 
   it("goes back a month and forward again, but not past this month", () => {
     saveCheckIn(checkIn("2026-10-15"));
-    render(<CalendarView />);
+    renderInApp(<CalendarView />);
     const next = screen.getByRole("button", { name: "Next month" });
     expect(next).toBeDisabled();
 
@@ -150,8 +205,51 @@ describe("CalendarView", () => {
     expect(day("Sunday, November 22")).toHaveAttribute("aria-pressed", "true");
   });
 
+  describe("signed in", () => {
+    beforeEach(() => signInAs());
+
+    it("shows the account's check-ins, asking for the month on screen", async () => {
+      // The browser's own check-ins don't count once signed in
+      saveCheckIn(checkIn("2026-11-21"));
+      const asked: string[] = [];
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, ({ request }) => {
+          const url = new URL(request.url);
+          asked.push(`${url.searchParams.get("from")} to ${url.searchParams.get("to")}`);
+          return HttpResponse.json(
+            url.searchParams.get("from") === "2026-11-01" ? [apiCheckIn(checkIn("2026-11-20", HARD))] : [],
+          );
+        }),
+      );
+      renderInApp(<CalendarView />);
+
+      expect(
+        await screen.findByRole("button", { name: "Friday, November 20: hard day" }),
+      ).toBeInTheDocument();
+      expect(day("Saturday, November 21")).toHaveAccessibleName("Saturday, November 21: no check-in");
+      // November is shown, and October is loaded ahead, so going back is instant
+      await waitFor(() => expect(asked).toEqual(["2026-11-01 to 2026-11-30", "2026-10-01 to 2026-10-31"]));
+    });
+
+    it("says so, and tries again, when the account's check-ins couldn't load", async () => {
+      let fail = true;
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, () =>
+          fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json([]),
+        ),
+      );
+      renderInApp(<CalendarView />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your check-ins");
+      fail = false;
+      fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+
+      expect(await screen.findByRole("heading", { name: "November 2026" })).toBeInTheDocument();
+    });
+  });
+
   it("waits for the browser before showing any days", () => {
-    const html = renderToString(<CalendarView />);
+    const html = renderOnServer(<CalendarView />);
 
     expect(html).toContain("aria-busy");
     expect(html).not.toContain("November");
