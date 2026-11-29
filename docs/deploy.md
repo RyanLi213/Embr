@@ -113,6 +113,18 @@ Status **200**: worked. **401**: no sign-in token, or a bad one. **5xx**: the AP
 
 ---
 
+## Uptime alerts
+
+Google calls `/v1/health/ready` every 15 minutes from 3 places in the US (`infra/monitoring.tf`). When more than one place finds it failing, Google emails the address in `infra/terraform.tfvars`, and emails again once it's working.
+
+- **What failing means:** no answer within 30 seconds, or anything but 200. `/ready` answers **503** when the API is running but Neon's database doesn't answer.
+- **When the email comes:** check the API's logs (above), [Neon's status](https://neonstatus.com), and whether a deploy just ran (Actions tab). The alert closes by itself once checks pass again.
+- **See the checks:** Google Cloud console → **Monitoring** → **Uptime checks** → **Embr API is ready**.
+- **Change the email:** edit `infra/terraform.tfvars` (git ignores it, so the address stays out of the public repo; `terraform.tfvars.example` shows the format), then `terraform apply` in `infra/`.
+- **Why only every 15 minutes:** each check wakes Neon, which then stays awake 5 minutes. Every 15 minutes uses about 60 of Neon's 100 free compute-hours a month; more often would go over, and Neon would suspend the database until the next month.
+
+---
+
 ## Change a setting
 
 The API's settings (Clerk's address, the allowed websites, memory, how many copies) live in `infra/`. Change them there, never in the Google Cloud console, or Terraform will undo the change next time.
@@ -148,6 +160,7 @@ Website settings live in Vercel → **Settings → Environment Variables**. `NEX
 - **Cloud Run:** free up to 2 million requests and 180,000 vCPU-seconds a month. Scales to 0 copies when unused, at most 2.
 - **Cold start:** the first request after a quiet spell starts the API (about 4 seconds); after that, `/v1/me` answers in about 25 ms.
 - **Artifact Registry:** keeps the newest 5 images and deletes older ones, to stay inside the free 0.5 GB.
+- **Uptime check and alert:** the checks are free (about 8,600 a month; 1 million are free). The alert rule is about $0.10 US a month, plus a little for the data it reads.
 - **Budget alert:** $5 CAD a month (Google Cloud → Billing → Budgets & alerts). It warns by email; it doesn't stop anything.
 - **Free trial credits** end 2027-02-24. Upgrade to a paid billing account before then, or Google switches the API off.
 

@@ -7,6 +7,7 @@ resource "google_project_service" "apis" {
     "cloudresourcemanager.googleapis.com", # lets Terraform give out permissions
     "iam.googleapis.com",                  # identities for the API and for GitHub Actions
     "iamcredentials.googleapis.com",       # short-lived logins for GitHub Actions
+    "monitoring.googleapis.com",           # the uptime check and its email alert
     "run.googleapis.com",                  # runs the API
     "secretmanager.googleapis.com",        # holds Neon's address
     "sts.googleapis.com",                  # swaps GitHub's token for a Google one

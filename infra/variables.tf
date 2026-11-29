@@ -1,5 +1,5 @@
 # Our settings, in one place. Other files use them as var.<name>.
-# None of these are secret.
+# None of these are secret, except alert_email, which is private.
 
 variable "project_id" {
   description = "The Google Cloud project that holds everything for Embr"
@@ -29,4 +29,10 @@ variable "cors_origins" {
   description = "Websites allowed to call the API from a browser"
   type        = list(string)
   default     = ["https://embr-lovat.vercel.app"]
+}
+
+variable "alert_email" {
+  description = "Where uptime alerts are emailed. Private, so it has no default: it's set in infra/terraform.tfvars, which git ignores (copy terraform.tfvars.example)"
+  type        = string
+  sensitive   = true
 }

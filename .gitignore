@@ -20,6 +20,9 @@ coverage/
 *.tfstate
 *.tfstate.*
 *.tfplan
+# Terraform settings that aren't for the public repo, like the alert email
+# (terraform.tfvars.example shows what goes in it)
+*.tfvars
 
 # Python
 .venv/
