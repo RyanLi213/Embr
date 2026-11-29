@@ -2,6 +2,54 @@
 
 Ryan's thoughts and decisions, newest first.
 
+## 2026-11-29: Errors, health checks and deploy order (decided)
+
+Came from the sync-check-ins merge: the website went live about 5 minutes
+before the API it needed, and every error said "Check your connection" even
+though the problem was on our side.
+
+- **Errors say what really went wrong:** no internet ("Couldn't reach Embr"),
+  our side ("Something went wrong on our side. Try again in a moment."), or an
+  expired sign-in ("Sign in again to …"). Every new feature lists what people
+  see in each state (loading, empty, every error) before it's built.
+- **Loading:** grey shapes of the page instead of a blank area, only after
+  0.3 seconds so quick loads don't flicker. Retry only when it can help.
+- **Health:** `/v1/health` split into `/live` (always 200) and `/ready` (503
+  when the database is down), the usual pair, because simple monitors only
+  read the status code.
+- **Uptime email:** Google checks `/ready` every 15 minutes and emails me. Not
+  more often: each check wakes Neon, and every 15 minutes already uses about
+  60 of Neon's 100 free compute-hours a month. The alert rule costs about
+  $0.10 US a month.
+- **Deploy order:** Vercel's Deployment Checks hold the website until the
+  "Deploy API" job passes (one setting, no secrets). If Vercel can't see that
+  job: staged deploys plus `vercel promote` from GitHub Actions.
+- **`terraform apply`** stays by hand, only when `infra/` changes: applying
+  from GitHub would need permission to change almost anything in Google
+  Cloud.
+- **`pnpm check`** stays as it is (end-to-end tests on the dev server). I watch
+  CI, and the assistant runs the production build before committing web
+  changes.
+
+## 2026-11-28: Saving check-ins to the account (decided)
+
+- **Where check-ins live:** signed in, in the account (one per person per
+  day); guests keep the browser. Every device you sign in on shows the same
+  ones.
+- **Loading:** one month per request, remembered between pages (TanStack
+  Query), and emptied at sign-out so the next person on a shared computer
+  can't see them.
+- **Moving a guest's check-ins in:** a card asks first ("Move them / Not
+  now"), since a shared computer's check-ins might be someone else's. When a
+  day is in both places and differs, show both and let me pick, most recent
+  day first.
+- **`questions_version`** on every check-in, covering the questions and the
+  scale, so the questions can change later without mixing up old answers.
+- **Changing the past:** change or delete any day (delete asks first), with
+  an Undo for 10 seconds; missed days can be added for the last 7 days.
+- **Not yet:** saving while offline. Row-level security and an audit log come
+  before the first real user (Milestone 3).
+
 ## 2026-11-25: The API moves to Google Cloud Run (decided: Google Cloud is home)
 
 AWS kept blocking us: the first account and a second one (made because the
@@ -39,6 +87,8 @@ the same; only the Terraform files and the deploy workflow differ.
   for AWS's learning and community sites. Amazon.com is shopping.
 - **Lesson:** one account per provider. A second account during a review can
   slow the review down.
+- **Update 2026-11-28:** AWS on hold. Both accounts are still suspended; maybe
+  later. Google Cloud is fine for now.
 
 ## 2026-11-24: A personal patterns model (to discuss)
 
@@ -66,7 +116,7 @@ week.
 Three catches:
 
 1. The check-ins aren't in the database yet, only in each person's browser,
-   so `sync-check-ins` comes first.
+   so `sync-check-ins` comes first. (Update 2026-11-29: done, PR #7.)
 2. Embr needs each person's city to match the weather: ask for a city or the
    first three characters of a postal code, not GPS (more private, and no
    battery drain, which made people quit in Reade 2017).
@@ -123,7 +173,11 @@ window at a counter that answers one kind of question.
 | Code | `routes/health.py` | `routes/me.py` |
 | Built | Milestone 1 | sign-in branch |
 
-Try them: http://localhost:8000/v1/health shows the answer. Opening
+**Update 2026-11-29:** `/v1/health` is now two routes: `/v1/health/live`
+("is the API running?", always 200) and `/v1/health/ready` ("can it reach
+the database?", 503 when it can't). See the 2026-11-29 note.
+
+Try them: http://localhost:8000/v1/health/ready shows the answer. Opening
 http://localhost:8000/v1/me in the browser gives 401, because a typed address
 has no token: the check working.
 
