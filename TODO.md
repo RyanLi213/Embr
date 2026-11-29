@@ -33,36 +33,21 @@ request once CI passes.
   credits, started 2026-11-25): upgrade to a paid billing account, or Google
   switches the API off. The free monthly allowance still covers Embr after
   that.
-- [ ] `fix/errors-and-health` (branch made 2026-11-29, after the
-  sync-check-ins merge put the website live about 5 minutes before the API it
-  needed, and every error blamed the person's connection)
-  - Errors say what really went wrong: "Couldn't reach Embr. Check your
-    internet connection, then try again.", "Something went wrong on our
-    side. Try again in a moment." or "Your sign-in has expired. Sign in again
-    to see your check-ins." Each keeps its own ending ("Your answers are
-    still here").
-  - A grey outline while check-ins load instead of a blank area; retry only
-    when it can help (no internet or a server error)
-  - Remove the "Back to home" button from today's check-in summary (the Back
-    link at the top already goes home); past days stay as they are
-  - Split `/v1/health` into `/v1/health/live` (always 200) and
-    `/v1/health/ready` (503 when the database is down), and remove the old
-    route
-  - The website waits for the API (decided 2026-11-29, no code): Vercel's
-    Deployment Checks hold each production build until GitHub's "Deploy API"
-    job passes. If Vercel can't see that job, switch to staged production
-    deploys plus `vercel promote` from GitHub Actions (needs a Vercel token).
-  - A Google Cloud uptime check on `/ready` every 15 minutes that emails Ryan
-    when it fails and when it recovers (about 60% of Neon's free compute; the
-    alert rule is about $0.10 US a month)
-  - Built and committed 2026-11-29 (488 tests pass). Next: Ryan writes the
-    pull request, pushes and merges. After the API deploy: `terraform apply`
-    in `infra/` (switches the uptime email on; before the deploy `/ready`
-    isn't online, so it would email straight away), then turn on Deployment
-    Checks in Vercel (Settings → Deployment Checks → "Deploy API")
+- [ ] `fix/website-waits-for-api` (branch made 2026-11-29): the deploy
+  workflow tells Vercel how the API deploy went (Vercel's own status action,
+  check name `Vercel - embr: api-deployed`), so Deployment Checks can keep the
+  new website back until the API is live. After the merge: add that check in
+  Vercel (Settings → Build and Deployment → Deployment Checks → Add Checks →
+  GitHub → Select checks to add)
 - [ ] Calendar month picker (asked 2026-11-28; its own small branch after
-  `fix/errors-and-health`): open a list of months and jump straight to one,
+  `fix/website-waits-for-api`): open a list of months and jump straight to one,
   instead of clicking the arrows 8 times to see 8 months ago
+- [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
+  work on the welcome page we already have (`/welcome`)
+- [ ] Ryan writes a unit test for `Page` in
+  `apps/web/src/components/shell/page.tsx` himself (from `notes.md`,
+  2026-11-22): the last uncovered line in the web app, a good first test to
+  write
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
@@ -120,7 +105,8 @@ Day colour on the calendar:
 - [ ] A personal patterns model (multilevel model), shown to people only as
   their own patterns, never as a flare prediction. Details in `notes.md`
   (2026-11-24). In order:
-  1. `feature/sync-check-ins` (above), so check-ins are in the database
+  1. ~~`feature/sync-check-ins`, so check-ins are in the database~~ (done
+     2026-11-29, PR #7)
   2. Ask each person's city (or the first three characters of their postal
      code, not GPS) and match daily weather to their check-ins
   3. Consent that covers using health data and location for the model
