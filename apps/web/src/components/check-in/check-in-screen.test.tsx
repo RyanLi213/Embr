@@ -217,10 +217,11 @@ describe("CheckInScreen", () => {
     });
   });
 
-  it("waits for the browser before showing anything", () => {
+  it("shows the card's shape while waiting for the browser, and says it's loading", () => {
     const html = renderOnServer(<CheckInScreen />);
 
-    expect(html).toContain("aria-busy");
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Loading your check-ins");
     expect(html).not.toContain("How is your pain today?");
   });
 });

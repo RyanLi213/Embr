@@ -221,11 +221,23 @@ describe("CheckInFlow", () => {
       fireEvent.click(screen.getByRole("button", { name: /Finish check-in/ }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn’t save. Check your connection and try again. Your answers are still here.",
+        "Couldn’t save. Couldn’t reach Embr. Check your internet connection, then try again. Your answers are still here.",
       );
       expect(onSaved).not.toHaveBeenCalled();
       // Still on the last step, ready to try again
       expect(screen.getByRole("button", { name: /Finish check-in/ })).toBeEnabled();
+    });
+
+    it("says it's on our side when Embr answers with an error", async () => {
+      server.use(http.put(`${API_URL}/v1/check-ins/${DATE}`, () => new HttpResponse(null, { status: 500 })));
+      renderInApp(<CheckInFlow date={DATE} onSaved={vi.fn()} />);
+      answerEverything();
+
+      fireEvent.click(screen.getByRole("button", { name: /Finish check-in/ }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn’t save. Something went wrong on our side. Try again in a moment. Your answers are still here.",
+      );
     });
   });
 

@@ -9,6 +9,7 @@ import { toDateKey } from "@/lib/today";
 import { useCheckIns, usePrefetchMonth } from "@/lib/use-check-ins";
 import { useCurrentHour } from "@/lib/use-current-hour";
 
+import { CalendarOutline } from "./calendar-outline";
 import { DayDetails } from "./day-details";
 import { MonthGrid } from "./month-grid";
 
@@ -33,10 +34,8 @@ export function CalendarView() {
   }
 
   // Saved check-ins and today's date are only known in the browser
-  if (hour === null || month === null || state.status === "loading") {
-    return <div aria-busy className="min-h-[520px]" />;
-  }
-  if (state.status === "failed") return <LoadFailed onRetry={state.retry} />;
+  if (hour === null || month === null || state.status === "loading") return <CalendarOutline />;
+  if (state.status === "failed") return <LoadFailed problem={state.problem} onRetry={state.retry} />;
 
   const { checkIns } = state;
   const today = toDateKey(hour);

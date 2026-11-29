@@ -6,12 +6,14 @@ import { ArrowRight, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { CardOutline } from "@/components/loading/loading-outline";
 import { Kicker } from "@/components/shell/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { dayLabel } from "@/lib/calendar";
 import type { CheckIn } from "@/lib/check-in";
 import { answerLabel, QUESTIONS, summaryOf } from "@/lib/check-in-questions";
 import { importCheckIns } from "@/lib/check-ins-api";
+import { type Problem, problemOf, problemText } from "@/lib/problems";
 import { checkInsKey, tokenFrom } from "@/lib/query-client";
 import { type CheckIns, deleteCheckIns } from "@/lib/store-load-check-in";
 import { useAccount } from "@/lib/use-account";
@@ -24,7 +26,7 @@ type Conflict = { date: string; account: CheckIn; browser: CheckIn };
 type Phase =
   | { name: "waiting" }
   | { name: "moving" }
-  | { name: "failed" }
+  | { name: "failed"; problem: Problem }
   | {
       name: "choosing";
       moved: number;
@@ -32,7 +34,8 @@ type Phase =
       conflicts: Conflict[];
       total: number;
       saving: boolean;
-      saveFailed: boolean;
+      /** What went wrong with the last save, if it failed */
+      saveProblem: Problem | null;
     }
   | { name: "done"; moved: number };
 
@@ -79,11 +82,11 @@ export function MoveScreen() {
         const moved = result.imported.length;
         setPhase(
           conflicts.length > 0
-            ? { name: "choosing", moved, conflicts, total: conflicts.length, saving: false, saveFailed: false }
+            ? { name: "choosing", moved, conflicts, total: conflicts.length, saving: false, saveProblem: null }
             : { name: "done", moved },
         );
-      } catch {
-        setPhase({ name: "failed" });
+      } catch (error) {
+        setPhase({ name: "failed", problem: problemOf(error) });
       }
     },
     [auth, client],
@@ -99,7 +102,7 @@ export function MoveScreen() {
   async function keep(which: "account" | "browser", everyDay: boolean) {
     if (phase.name !== "choosing") return;
     const chosen = everyDay ? phase.conflicts : phase.conflicts.slice(0, 1);
-    setPhase({ ...phase, saving: true, saveFailed: false });
+    setPhase({ ...phase, saving: true, saveProblem: null });
 
     let settled = 0;
     try {
@@ -110,13 +113,18 @@ export function MoveScreen() {
       }
       const left = phase.conflicts.slice(settled);
       setPhase(left.length > 0 ? { ...phase, conflicts: left, saving: false } : { name: "done", moved: phase.moved });
-    } catch {
+    } catch (error) {
       // The days already settled stay settled; the rest wait to try again
-      setPhase({ ...phase, conflicts: phase.conflicts.slice(settled), saving: false, saveFailed: true });
+      setPhase({
+        ...phase,
+        conflicts: phase.conflicts.slice(settled),
+        saving: false,
+        saveProblem: problemOf(error),
+      });
     }
   }
 
-  if (account.status === "loading" || browser === null) return <div aria-busy className="min-h-[60vh]" />;
+  if (account.status === "loading" || browser === null) return <CardOutline />;
 
   if (!signedIn) {
     return (
@@ -153,7 +161,7 @@ export function MoveScreen() {
       <div className={PAGE}>
         <section role="alert" className={CARD}>
           <h1 className={HEADING}>Couldn’t move your check-ins</h1>
-          <p className={TEXT}>Check your connection and try again. They’re still saved in this browser.</p>
+          <p className={TEXT}>{problemText(phase.problem, "move your check-ins")} They’re still saved in this browser.</p>
           <Button size="xl" className="mt-6" onClick={() => void move(browser)}>
             <RotateCw aria-hidden /> Try again
           </Button>
@@ -231,9 +239,9 @@ function ChooseOne({
           />
         </div>
 
-        {phase.saveFailed && (
+        {phase.saveProblem && (
           <p role="alert" className="mt-5 rounded-2xl bg-[#fdeaed] px-4 py-3 font-bold text-destructive">
-            Couldn’t save. Check your connection and try again.
+            Couldn’t save. {problemText(phase.saveProblem, "move your check-ins")}
           </p>
         )}
 

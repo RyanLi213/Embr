@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { CheckInScreen } from "@/components/check-in/check-in-screen";
+import { CardOutline } from "@/components/loading/loading-outline";
 import { Page } from "@/components/shell/page";
 
 export const metadata: Metadata = { title: "Check in" };
@@ -17,11 +18,11 @@ export default function CheckInPage({ searchParams }: CheckInPageProps) {
     <Page>
       {/*
        * The address is only known when someone visits, but Next.js builds each
-       * page's outline ahead of time. So the outline holds this empty box (the
-       * same one the screen shows while loading), and the screen fills in on
-       * each visit.
+       * page's outline ahead of time. So the outline holds the loading shapes
+       * (the same ones the screen shows while loading), and the screen fills in
+       * on each visit.
        */}
-      <Suspense fallback={<div aria-busy className="min-h-[60vh]" />}>
+      <Suspense fallback={<CardOutline />}>
         <CheckInForAddress searchParams={searchParams} />
       </Suspense>
     </Page>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Mascot } from "@/components/brand/mascot";
+import { CardOutline } from "@/components/loading/loading-outline";
 import { Kicker } from "@/components/shell/page";
 import { buttonVariants } from "@/components/ui/button";
 import { useOfferUndo } from "@/components/undo/undo-provider";
@@ -48,9 +49,11 @@ export function CheckInScreen({ requestedDate, startChanging = false }: CheckInS
 
   // The day and its check-ins are only known in the browser
   if (date === null || today === null || state.status === "loading") {
-    return <div aria-busy className="min-h-[60vh]" />;
+    return <CardOutline />;
   }
-  if (state.status === "failed") return <LoadFailed onRetry={state.retry} className="mx-auto max-w-[860px]" />;
+  if (state.status === "failed") {
+    return <LoadFailed problem={state.problem} onRetry={state.retry} className="mx-auto max-w-[860px]" />;
+  }
 
   const isPast = date < today;
   const saved = state.checkIns[date];
