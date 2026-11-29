@@ -57,8 +57,9 @@ request once CI passes.
     last 7 days offers "Check in for Thu, Nov 20", with a note that missed
     days can be added for the last 7 days; older empty days say so.
   - Website built 2026-11-28 (TanStack Query; 267 web, 176 API and 27
-    end-to-end tests pass). Next: Ryan reviews it section by section, then
-    the pull request; the deploy adds the `check_ins` table to Neon
+    end-to-end tests pass), reviewed and committed in 5 sections 2026-11-29.
+    Next: Ryan pushes and opens the pull request; after the merge, the deploy
+    adds the `check_ins` table to Neon
 - [ ] Calendar month picker (asked 2026-11-28; its own small branch after
   `feature/sync-check-ins`): open a list of months and jump straight to one,
   instead of clicking the arrows 8 times to see 8 months ago
