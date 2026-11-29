@@ -22,6 +22,54 @@ export function addMonths({ year, month }: Month, count: number): Month {
   return { year: date.getFullYear(), month: date.getMonth() + 1 };
 }
 
+/** The month a day (YYYY-MM-DD) is in */
+export function monthOfDay(date: string): Month {
+  const [year, month] = date.split("-").map(Number);
+  return { year, month };
+}
+
+/** A short name for a month, for example "2026-11" */
+export function monthKey({ year, month }: Month): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+/** The first and last day of a month, as YYYY-MM-DD */
+export function monthRange(month: Month): { from: string; to: string } {
+  const { dates } = monthLayout(month);
+  return { from: dates[0], to: dates[dates.length - 1] };
+}
+
+/** The day `count` days later, or earlier when `count` is negative (YYYY-MM-DD) */
+export function addDays(date: string, count: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return toDateKey(new Date(year, month - 1, day + count));
+}
+
+/** The months these days fall in, each once, in order */
+export function monthsOfDays(dates: readonly string[]): Month[] {
+  const months = new Map(dates.map((date) => [date.slice(0, 7), monthOfDay(date)]));
+  return [...months.values()];
+}
+
+/**
+ * The day a check-in page is for: the day asked for in its address
+ * (`?date=YYYY-MM-DD`) when that's a real day up to today, otherwise today.
+ */
+export function checkInDayFrom(requested: string | undefined, today: string): string {
+  if (!requested || !/^\d{4}-\d{2}-\d{2}$/.test(requested)) return today;
+  // A day like Feb 30 rolls over to another date, so it isn't a real day
+  if (addDays(requested, 0) !== requested) return today;
+  return requested <= today ? requested : today;
+}
+
+/** How many days back people can still add a check-in they missed */
+export const MISSED_DAY_LIMIT = 7;
+
+/** Whether a day with no check-in can still get one: today, or one of the last 7 days */
+export function canStillCheckIn(date: string, today: string): boolean {
+  return date <= today && date >= addDays(today, -MISSED_DAY_LIMIT);
+}
+
 /** For example "November 2026" */
 export function monthLabel({ year, month }: Month): string {
   return new Date(year, month - 1, 1).toLocaleDateString("en-CA", {
