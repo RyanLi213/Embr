@@ -171,6 +171,11 @@ Day colour on the calendar:
     paste the link) and consent (Milestone 3), since places plus health data
     are sensitive.
   - Track: how often the assistant finds the right place on the first try.
+- [ ] Maybe later: agent teams (design sketch 2026-11-29, not planned). A
+  director agent hands work to specialist agents, each with only its own tools
+  and the data it needs. One team for Embr's assistant (news, food spots,
+  check-in helper, exercise ideas; LangGraph; after Milestone 3), and one
+  Claude Code team to help build Embr (planner, builders, tests, reviewer).
 
 ## Guests and accounts (agreed 2026-11-14)
 
