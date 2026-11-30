@@ -23,10 +23,6 @@ Active tasks only. Finished tasks move to `DONE.md`.
 Web app only (`apps/web`). Each branch is merged into `main` through a pull
 request once CI passes.
 
-- [ ] Before 2027-02-24, when the Google Cloud free trial ends ($421.31 CAD of
-  credits, started 2026-11-25): upgrade to a paid billing account, or Google
-  switches the API off. The free monthly allowance still covers Embr after
-  that.
 - [ ] Next: check-ins across midnight (found 2026-11-29; its own small
   branch): the check-in page checks the clock every minute, so at
   midnight (1) a check-in for 7 days ago turns into "This day is too long ago
@@ -93,6 +89,11 @@ Day colour on the calendar:
 
 ## Later
 
+- [ ] Before 2027-02-24, when the Google Cloud free trial ends ($421.31 CAD of
+  credits, started 2026-11-25): upgrade to a paid billing account, or Google
+  switches the API off (moved out of Milestone 2 on 2026-11-29: an account
+  setting, not milestone work). The free monthly allowance still covers Embr
+  after that.
 - [ ] Maybe switch the API to AWS later (Lambda, then ECS; S3 for files).
   Google Cloud is fine for now. On AWS's Free plan, don't turn on IAM Identity
   Center or AWS Organizations: they end the credits.
