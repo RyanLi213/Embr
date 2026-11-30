@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Kicker } from "@/components/shell/page";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { dayLabel } from "@/lib/calendar";
+import { calendarHref, dayLabel, monthOfDay } from "@/lib/calendar";
 import { type CheckIn, dayColour } from "@/lib/check-in";
 import { answerLabel, COLOUR_NAMES, QUESTIONS, summaryOf } from "@/lib/check-in-questions";
 
@@ -22,8 +22,10 @@ type TodaySummaryProps = {
 /** A day's saved answers (usually today's), shown when someone opens the check-in again. */
 export function TodaySummary({ checkIn, isToday = true, onChangeAnswers }: TodaySummaryProps) {
   const colour = dayColour(checkIn);
-  // A past day was opened from the calendar, so that's where to go back to
-  const back = isToday ? { href: "/", label: "Back to home" } : { href: "/calendar", label: "Back to calendar" };
+  // A past day was opened from the calendar, so that's where to go back to, on its month
+  const back = isToday
+    ? { href: "/", label: "Back to home" }
+    : { href: calendarHref(monthOfDay(checkIn.date)), label: "Back to calendar" };
 
   return (
     <div className="mx-auto max-w-[860px]">

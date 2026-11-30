@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Kicker } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
-import { dayLabel } from "@/lib/calendar";
+import { calendarHref, dayLabel, monthOfDay } from "@/lib/calendar";
 import { type CheckIn, NOTE_LIMIT } from "@/lib/check-in";
 import { FLARE_QUESTION, QUESTIONS, type QuestionKey } from "@/lib/check-in-questions";
 import { type Problem, problemOf, problemText } from "@/lib/problems";
@@ -107,7 +107,7 @@ export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: 
     <div className="mx-auto max-w-[860px]">
       <div className="mb-5 flex items-center gap-3 md:gap-5">
         {step === 0 && !onExit ? (
-          <BackLink href={isPast ? "/calendar" : "/"} />
+          <BackLink href={isPast ? calendarHref(monthOfDay(date)) : "/"} />
         ) : (
           <Button
             variant="ghost"

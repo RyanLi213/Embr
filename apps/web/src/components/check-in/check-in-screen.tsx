@@ -9,7 +9,14 @@ import { CardOutline } from "@/components/loading/loading-outline";
 import { Kicker } from "@/components/shell/page";
 import { buttonVariants } from "@/components/ui/button";
 import { useOfferUndo } from "@/components/undo/undo-provider";
-import { canStillCheckIn, checkInDayFrom, dayLabel, MISSED_DAY_LIMIT, monthOfDay } from "@/lib/calendar";
+import {
+  calendarHref,
+  canStillCheckIn,
+  checkInDayFrom,
+  dayLabel,
+  MISSED_DAY_LIMIT,
+  monthOfDay,
+} from "@/lib/calendar";
 import { toDateKey } from "@/lib/today";
 import { useCheckInActions } from "@/lib/use-check-in-actions";
 import { useCheckIns } from "@/lib/use-check-ins";
@@ -58,7 +65,7 @@ export function CheckInScreen({ requestedDate, startChanging = false }: CheckInS
   const isPast = date < today;
   const saved = state.checkIns[date];
 
-  if (view === "done") return <CheckInDone isPast={isPast} />;
+  if (view === "done") return <CheckInDone date={date} isPast={isPast} />;
   if (saved && view === "start") {
     return (
       <TodaySummary checkIn={saved} isToday={!isPast} onChangeAnswers={() => setView("changing")} />
@@ -87,15 +94,17 @@ export function CheckInScreen({ requestedDate, startChanging = false }: CheckInS
 }
 
 /** The thank-you after finishing a check-in. */
-function CheckInDone({ isPast }: { isPast: boolean }) {
+function CheckInDone({ date, isPast }: { date: string; isPast: boolean }) {
   // Move focus here, so screen readers announce that the check-in is saved
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
 
-  // A past day was opened from the calendar, so that's where to go back to
-  const back = isPast ? { href: "/calendar", label: "Back to calendar" } : { href: "/", label: "Back to home" };
+  // A past day was opened from the calendar, so that's where to go back to, on its month
+  const back = isPast
+    ? { href: calendarHref(monthOfDay(date)), label: "Back to calendar" }
+    : { href: "/", label: "Back to home" };
 
   return (
     <div className="mx-auto max-w-[860px]">
@@ -123,9 +132,12 @@ function CheckInDone({ isPast }: { isPast: boolean }) {
 
 /** A day with no check-in, too long ago to add one now. */
 function TooLongAgo({ date }: { date: string }) {
+  // Back to the calendar, on this day's month
+  const calendar = calendarHref(monthOfDay(date));
+
   return (
     <div className="mx-auto max-w-[860px]">
-      <BackLink href="/calendar" />
+      <BackLink href={calendar} />
       <section className="mt-5 rounded-[28px] border border-border bg-card px-[22px] py-7 md:px-12 md:py-11">
         <Kicker>{dayLabel(date)}</Kicker>
         <h1 className="mt-2 mb-2 text-[clamp(28px,4vw,40px)] leading-[1.1] font-extrabold tracking-[-0.03em]">
@@ -134,7 +146,7 @@ function TooLongAgo({ date }: { date: string }) {
         <p className="text-base leading-[1.55] text-muted-foreground md:text-[17px]">
           You can check in for today, or for any of the last {MISSED_DAY_LIMIT} days you missed.
         </p>
-        <Link href="/calendar" className={buttonVariants({ size: "xl", className: "mt-6" })}>
+        <Link href={calendar} className={buttonVariants({ size: "xl", className: "mt-6" })}>
           Back to calendar <ArrowRight aria-hidden />
         </Link>
       </section>

@@ -154,8 +154,33 @@ describe("CheckInScreen", () => {
       expect(heading()).toHaveTextContent("Here’s how that day felt.");
       expect(screen.getByText("Friday, November 20")).toBeInTheDocument();
       expect(screen.getByText("The day’s colour: Good")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/calendar");
-      expect(screen.getByRole("link", { name: /Back to calendar/ })).toHaveAttribute("href", "/calendar");
+      expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/calendar?month=2026-11");
+      expect(screen.getByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
+        "href",
+        "/calendar?month=2026-11",
+      );
+    });
+
+    it("goes back to the calendar on that day's month, however long ago", async () => {
+      saveCheckIn(checkIn({ date: "2026-03-14" }));
+      renderInApp(<CheckInScreen requestedDate="2026-03-14" />);
+
+      expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/calendar?month=2026-03");
+      expect(screen.getByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
+        "href",
+        "/calendar?month=2026-03",
+      );
+
+      // Changing the answers and finishing goes back there too
+      fireEvent.click(screen.getByRole("button", { name: /Change answers/ }));
+      for (let question = 0; question < 6; question++) {
+        fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+      }
+      fireEvent.click(screen.getByRole("button", { name: /Finish check-in/ }));
+      expect(await screen.findByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
+        "href",
+        "/calendar?month=2026-03",
+      );
     });
 
     it("opens straight into changing the answers when asked", () => {
@@ -176,7 +201,10 @@ describe("CheckInScreen", () => {
       }
       fireEvent.click(screen.getByRole("button", { name: /Finish check-in/ }));
 
-      expect(await screen.findByRole("link", { name: /Back to calendar/ })).toHaveAttribute("href", "/calendar");
+      expect(await screen.findByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
+        "href",
+        "/calendar?month=2026-11",
+      );
       expect(loadCheckIns()["2026-11-15"]).toBeDefined();
     });
 
@@ -185,6 +213,12 @@ describe("CheckInScreen", () => {
 
       expect(heading()).toHaveTextContent("This day is too long ago to check in");
       expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+      // Both ways back go to the calendar, on that day's month
+      expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/calendar?month=2026-11");
+      expect(screen.getByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
+        "href",
+        "/calendar?month=2026-11",
+      );
     });
 
     it.each(["2026-11-23", "not-a-day", "2026-02-30"])(
