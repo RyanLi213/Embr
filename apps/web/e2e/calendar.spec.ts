@@ -150,8 +150,11 @@ test("a day's Delete button sits beside Change answers on a computer, and under 
 
   await expect(remove).toBeVisible();
   expect(await top(remove)).toBe(await top(change));
-  // The same width, side by side
+  // The same width, side by side, with every word fitting inside (fonts differ between systems)
   expect((await remove.boundingBox())!.width).toBe((await change.boundingBox())!.width);
+  for (const button of [change, remove]) {
+    expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
 
   // Asking "Delete...?" takes the button's place in the row
   await remove.click();

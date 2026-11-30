@@ -63,21 +63,21 @@ export function TodaySummary({ checkIn, isToday = true, onChangeAnswers }: Today
         </p>
 
         {/*
-         * Side by side on computers, wrapping if the screen runs out of room;
-         * stacked on phones. Asking "Delete...?" takes Delete's place in the
-         * row, and Change answers stays at the top. The Back link above is
-         * the way back, so there's no second one here.
+         * Stacked on phones. On computers, Change answers and Delete sit side
+         * by side in two equal columns, which the browser sizes to the longer
+         * button (Delete), so both are exactly as wide as Delete's words need,
+         * whatever the system's font. While "Delete...?" is asked, the row
+         * becomes a plain row instead, so the question can take the rest of
+         * it (wrapping below only when there's less room than its minimum).
+         * The Back link above is the way back, so there's no second one here.
          */}
-        <div className="mt-7 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start">
-          {/* Change answers and Delete are the same width on computers (Delete's words are the longer) */}
-          <Button size="2xl" onClick={onChangeAnswers} className="md:min-w-64">
+        <div className="mt-7 flex flex-col gap-3 md:grid md:w-fit md:auto-cols-fr md:grid-flow-col md:items-start md:has-[[role=group]]:flex md:has-[[role=group]]:w-auto md:has-[[role=group]]:flex-row md:has-[[role=group]]:flex-wrap">
+          <Button size="2xl" onClick={onChangeAnswers}>
             Change answers <Pencil aria-hidden />
           </Button>
-          {/* The question fills the rest of the row, its words wrapping, and only drops below when there's less room than this */}
           <DeleteCheckIn
             checkIn={checkIn}
             size="2xl"
-            className="md:min-w-64"
             questionClassName="md:min-w-[280px] md:flex-1 md:basis-0"
           />
         </div>
