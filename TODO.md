@@ -35,6 +35,15 @@ request once CI passes.
   month kept in the address, so Back returns to it; grey loading shapes while
   a month loads. Also on this branch: "Delete this check-in" moves beside
   "Change answers" on the check-in page.
+- [ ] Check-ins across midnight (found 2026-11-29; its own small branch, after
+  the month picker): the check-in page checks the clock every minute, so at
+  midnight (1) a check-in for 7 days ago turns into "This day is too long ago
+  to check in" while it's being answered, losing the answers, and (2) a
+  check-in for today started before midnight and finished after is saved to
+  the new day. Fix: remember the day when the check-in opens, use it until
+  it's saved, and clear it when the page is left (Next.js keeps left pages
+  alive). About 20 lines in `check-in-screen.tsx`, plus tests with a fake
+  clock.
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
 - [ ] Ryan writes a unit test for `Page` in
