@@ -1,7 +1,7 @@
 import type { ApiCheckIn, ApiCheckInAnswers } from "@embr/api-client";
 
 import { api } from "./api";
-import { monthRange, type Month } from "./calendar";
+import { monthRange, type Month, yearRange } from "./calendar";
 import { type CheckIn, checkInSchema } from "./check-in";
 import { QUESTIONS_VERSION } from "./check-in-questions";
 import { CheckInsError } from "./problems";
@@ -60,13 +60,23 @@ function byDay(checkIns: CheckIn[]): CheckIns {
   return Object.fromEntries(checkIns.map((checkIn) => [checkIn.date, checkIn]));
 }
 
-/** Every check-in in one month, by day */
-export async function loadMonth(token: string, month: Month): Promise<CheckIns> {
+/** Every check-in from one day to another (at most a year: the API's limit), by day */
+async function loadDays(token: string, range: { from: string; to: string }): Promise<CheckIns> {
   const { data, response } = await send("Loading check-ins", () =>
-    api.GET("/v1/check-ins", { params: { query: monthRange(month) }, ...signedIn(token) }),
+    api.GET("/v1/check-ins", { params: { query: range }, ...signedIn(token) }),
   );
   if (!data) throw refused("Loading check-ins", response);
   return byDay(data.map(fromApi));
+}
+
+/** Every check-in in one month, by day */
+export async function loadMonth(token: string, month: Month): Promise<CheckIns> {
+  return loadDays(token, monthRange(month));
+}
+
+/** Every check-in in one year, by day: one request, even in a leap year */
+export async function loadYear(token: string, year: number): Promise<CheckIns> {
+  return loadDays(token, yearRange(year));
 }
 
 /** Saves one day's check-in, replacing any earlier one, and gives back what was saved */

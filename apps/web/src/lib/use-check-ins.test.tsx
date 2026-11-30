@@ -8,8 +8,9 @@ import { renderHookInApp } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
 import type { CheckIn } from "./check-in";
+import { checkInsKey } from "./query-client";
 import { saveCheckIn } from "./store-load-check-in";
-import { useBrowserCheckIns, useCheckIns, usePrefetchMonth } from "./use-check-ins";
+import { useBrowserCheckIns, useCheckIns, useMonthCounts, usePrefetchMonth } from "./use-check-ins";
 
 const checkIn = (date: string, answers: Partial<CheckIn> = {}): CheckIn => ({
   date,
@@ -123,6 +124,97 @@ describe("useCheckIns", () => {
     const { result } = renderHookInApp(() => useCheckIns([NOVEMBER]));
 
     await waitFor(() => expect(result.current.status).toBe("failed"));
+  });
+
+  it("is loading while a newly asked-for month loads, instead of showing the last month's days", async () => {
+    signInAs();
+    listenForMonths((from) => (from === "2026-11-01" ? [checkIn("2026-11-30")] : []));
+    let months = [NOVEMBER];
+    const { result, rerender } = renderHookInApp(() => useCheckIns(months));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    months = [DECEMBER];
+    rerender();
+
+    expect(result.current).toEqual({ status: "loading" });
+    await waitFor(() => expect(result.current).toEqual({ status: "ready", checkIns: {} }));
+  });
+});
+
+describe("useMonthCounts", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("counts a guest's days in each month of the year, from this browser", () => {
+    saveCheckIn(checkIn("2026-03-01"));
+    saveCheckIn(checkIn("2026-03-14"));
+    saveCheckIn(checkIn("2026-11-22"));
+    saveCheckIn(checkIn("2025-03-02")); // another year: not counted
+    const asked = listenForMonths();
+
+    const { result } = renderHookInApp(() => useMonthCounts(2026));
+
+    expect(result.current).toEqual({ status: "ready", counts: { "2026-03": 2, "2026-11": 1 } });
+    expect(asked).toEqual([]);
+  });
+
+  it("loads nothing while the picker is closed", async () => {
+    signInAs();
+    const asked = listenForMonths();
+
+    const { result } = renderHookInApp(() => useMonthCounts(null));
+
+    expect(result.current).toEqual({ status: "loading" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked).toEqual([]);
+  });
+
+  it("loads a signed-in person's whole year in one request, and counts it", async () => {
+    signInAs();
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API_URL}/v1/check-ins`, ({ request }) => {
+        const url = new URL(request.url);
+        asked.push(`${url.searchParams.get("from")} to ${url.searchParams.get("to")}`);
+        return HttpResponse.json([checkIn("2026-03-14"), checkIn("2026-03-15"), checkIn("2026-11-22")].map(apiCheckIn));
+      }),
+    );
+
+    const { result } = renderHookInApp(() => useMonthCounts(2026));
+
+    expect(result.current).toEqual({ status: "loading" });
+    await waitFor(() =>
+      expect(result.current).toEqual({ status: "ready", counts: { "2026-03": 2, "2026-11": 1 } }),
+    );
+    expect(asked).toEqual(["2026-01-01 to 2026-12-31"]);
+  });
+
+  it("remembers each month of the loaded year, but never replaces a month already loaded", async () => {
+    signInAs();
+    listenForMonths(() => [checkIn("2026-03-14"), checkIn("2026-11-22")]);
+    const { result, client } = renderHookInApp(() => useMonthCounts(2026));
+    const loadedEarlier = { "2026-11-21": checkIn("2026-11-21") };
+    client.setQueryData(checkInsKey("user_test", NOVEMBER), loadedEarlier);
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await waitFor(() =>
+      expect(client.getQueryData(checkInsKey("user_test", { year: 2026, month: 3 }))).toEqual({
+        "2026-03-14": checkIn("2026-03-14"),
+      }),
+    );
+    expect(client.getQueryData(checkInsKey("user_test", { year: 2026, month: 6 }))).toEqual({});
+    expect(client.getQueryData(checkInsKey("user_test", NOVEMBER))).toBe(loadedEarlier);
+  });
+
+  it("says it failed when the year couldn't load", async () => {
+    signInAs();
+    server.use(http.get(`${API_URL}/v1/check-ins`, () => new HttpResponse(null, { status: 500 })));
+
+    const { result } = renderHookInApp(() => useMonthCounts(2026));
+
+    await waitFor(() => expect(result.current).toEqual({ status: "failed" }));
   });
 });
 

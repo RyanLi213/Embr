@@ -6,7 +6,7 @@ import { monthOfDay } from "./calendar";
 import type { CheckIn } from "./check-in";
 import { deleteDay, saveDay } from "./check-ins-api";
 import { CheckInsError } from "./problems";
-import { checkInsKey, tokenFrom } from "./query-client";
+import { checkInsKey, tokenFrom, yearKey } from "./query-client";
 import { type CheckIns, deleteCheckIns, saveCheckIn } from "./store-load-check-in";
 import { useAccount } from "./use-account";
 
@@ -29,13 +29,17 @@ export function useCheckInActions() {
   const { userId, getToken } = useAuth();
   const client = useQueryClient();
 
-  /** Changes the remembered month this day is in, if it has been loaded */
-  const updateMonth = useCallback(
-    (date: string, change: (month: CheckIns) => CheckIns) => {
-      client.setQueryData<CheckIns>(checkInsKey(userId ?? "", monthOfDay(date)), (month) =>
-        // A month that hasn't been loaded yet is simply loaded fresh later
-        month ? change(month) : month,
-      );
+  /**
+   * Changes the remembered month this day is in, and its year (the month
+   * picker's numbers), wherever they have been loaded
+   */
+  const updateLoaded = useCallback(
+    (date: string, change: (days: CheckIns) => CheckIns) => {
+      const month = monthOfDay(date);
+      for (const key of [checkInsKey(userId ?? "", month), yearKey(userId ?? "", month.year)]) {
+        // A month or year that hasn't been loaded yet is simply loaded fresh later
+        client.setQueryData<CheckIns>(key, (days) => (days ? change(days) : days));
+      }
     },
     [client, userId],
   );
@@ -46,9 +50,9 @@ export function useCheckInActions() {
       if (!signedIn) return inBrowser(() => saveCheckIn(checkIn));
       const saved = await saveDay(await tokenFrom({ userId, getToken }), checkIn);
       // Every screen showing this month updates straight away, without reloading
-      updateMonth(saved.date, (month) => ({ ...month, [saved.date]: saved }));
+      updateLoaded(saved.date, (days) => ({ ...days, [saved.date]: saved }));
     },
-    [signedIn, userId, getToken, updateMonth],
+    [signedIn, userId, getToken, updateLoaded],
   );
 
   /** Deletes a day's check-in */
@@ -56,13 +60,13 @@ export function useCheckInActions() {
     async (date: string): Promise<void> => {
       if (!signedIn) return inBrowser(() => deleteCheckIns([date]));
       await deleteDay(await tokenFrom({ userId, getToken }), date);
-      updateMonth(date, (month) => {
-        const left = { ...month };
+      updateLoaded(date, (days) => {
+        const left = { ...days };
         delete left[date];
         return left;
       });
     },
-    [signedIn, userId, getToken, updateMonth],
+    [signedIn, userId, getToken, updateLoaded],
   );
 
   return { save, remove };

@@ -7,7 +7,7 @@ import { renderHookInApp } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
 import type { CheckIn } from "./check-in";
-import { checkInsKey } from "./query-client";
+import { checkInsKey, yearKey } from "./query-client";
 import { loadCheckIns, saveCheckIn } from "./store-load-check-in";
 import { useCheckInActions } from "./use-check-in-actions";
 
@@ -24,6 +24,7 @@ const checkIn = (date: string, answers: Partial<CheckIn> = {}): CheckIn => ({
 });
 
 const NOVEMBER = checkInsKey("user_test", { year: 2026, month: 11 });
+const YEAR_2026 = yearKey("user_test", 2026);
 
 describe("useCheckInActions", () => {
   beforeEach(() => {
@@ -93,6 +94,21 @@ describe("useCheckInActions", () => {
       await act(() => result.current.save(checkIn("2026-11-22")));
 
       expect(client.getQueryData(NOVEMBER)).toBeUndefined();
+      expect(client.getQueryData(YEAR_2026)).toBeUndefined();
+    });
+
+    it("updates the loaded year too, so the month picker's numbers stay right", async () => {
+      const { result, client } = renderHookInApp(() => useCheckInActions());
+      client.setQueryData(YEAR_2026, { "2026-03-14": checkIn("2026-03-14") });
+
+      await act(() => result.current.save(checkIn("2026-11-22")));
+      expect(client.getQueryData(YEAR_2026)).toEqual({
+        "2026-03-14": checkIn("2026-03-14"),
+        "2026-11-22": checkIn("2026-11-22"),
+      });
+
+      await act(() => result.current.remove("2026-03-14"));
+      expect(client.getQueryData(YEAR_2026)).toEqual({ "2026-11-22": checkIn("2026-11-22") });
     });
 
     it("fails when the account can't be reached, and changes nothing", async () => {
