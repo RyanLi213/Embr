@@ -34,17 +34,35 @@ const HELP = "mb-6 text-base leading-[1.55] text-muted-foreground md:text-[17px]
 type CheckInFlowProps = {
   /** The day this check-in is for, as YYYY-MM-DD */
   date: string;
-  /** A day before today (opened from the calendar): says which day, since the questions say "today" */
+  /**
+   * A day before today (opened from the calendar, or midnight has passed):
+   * says which day, since the questions say "today"
+   */
   isPast?: boolean;
   /** The day's saved check-in, when changing answers: the flow starts with them picked */
   initial?: CheckIn;
+  /** Put the keyboard and screen reader focus on the first question when it appears */
+  focusQuestion?: boolean;
+  /** An answer was picked, so from now on there's something to keep */
+  onStarted?: () => void;
+  /** Offers today's check-in in place of this one, for an earlier day left half done */
+  onStartToday?: () => void;
   onSaved: () => void;
   /** What "Back" does on the first question. Without it, Back goes home. */
   onExit?: () => void;
 };
 
 /** The daily check-in: one question per screen, then an optional note. */
-export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: CheckInFlowProps) {
+export function CheckInFlow({
+  date,
+  isPast = false,
+  initial,
+  focusQuestion = false,
+  onStarted,
+  onStartToday,
+  onSaved,
+  onExit,
+}: CheckInFlowProps) {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(() =>
     initial
@@ -71,9 +89,9 @@ export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: 
 
   // After moving to another step, put the keyboard and screen reader focus on
   // its question, so it is read out. (Not on the first screen, which the
-  // visitor just opened themselves.)
+  // visitor just opened themselves, unless asked to.)
   const heading = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
+  const moved = useRef(focusQuestion);
   useEffect(() => {
     if (moved.current) heading.current?.focus();
   }, [step]);
@@ -131,15 +149,30 @@ export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: 
         </div>
       </div>
 
-      {isPast && (
-        <p className="mb-4 rounded-2xl bg-[#fff7e8] px-4 py-3 text-[#78604f]">
-          <span className="font-extrabold">
-            {initial ? "Changing your check-in for " : "Checking in for "}
-            {dayLabel(date)}
-          </span>
-          {!initial && <> · Answer for how that day was, as best you remember.</>}
-        </p>
-      )}
+      {/* Read out by screen readers when it appears at midnight */}
+      <div aria-live="polite">
+        {isPast && (
+          <div className="mb-4 rounded-2xl bg-[#fff7e8] px-4 py-3 text-[#78604f]">
+            <p>
+              <span className="font-extrabold">
+                {initial ? "Changing your check-in for " : "Checking in for "}
+                {dayLabel(date)}
+              </span>
+              {!initial && <> · Answer for how that day was, as best you remember.</>}
+            </p>
+            {onStartToday && (
+              <Button
+                variant="outline"
+                size="xl"
+                className="mt-3 w-full bg-white text-foreground md:w-auto"
+                onClick={onStartToday}
+              >
+                Start today’s check-in instead <ArrowRight aria-hidden />
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
 
       <section className="rounded-[28px] border border-border bg-card px-[22px] py-7 shadow-[0_12px_35px_rgb(118_72_30/0.06)] md:px-12 md:py-11">
         {question && (
@@ -154,7 +187,10 @@ export function CheckInFlow({ date, isPast = false, initial, onSaved, onExit }: 
               labelledBy={headingId}
               options={question.answers.map((label, i) => ({ value: i + 1, label }))}
               value={answers[question.key]}
-              onChange={(value) => setAnswers({ ...answers, [question.key]: value })}
+              onChange={(value) => {
+                onStarted?.();
+                setAnswers({ ...answers, [question.key]: value });
+              }}
             />
           </>
         )}
