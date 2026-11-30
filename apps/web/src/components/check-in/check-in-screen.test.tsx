@@ -155,10 +155,8 @@ describe("CheckInScreen", () => {
       expect(screen.getByText("Friday, November 20")).toBeInTheDocument();
       expect(screen.getByText("The day’s colour: Good")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/calendar?month=2026-11");
-      expect(screen.getByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
-        "href",
-        "/calendar?month=2026-11",
-      );
+      // The Back link is the only way back: no second "Back to calendar" beside the answers
+      expect(screen.queryByRole("link", { name: /Back to calendar/ })).not.toBeInTheDocument();
     });
 
     it("goes back to the calendar on that day's month, however long ago", async () => {
@@ -166,10 +164,6 @@ describe("CheckInScreen", () => {
       renderInApp(<CheckInScreen requestedDate="2026-03-14" />);
 
       expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/calendar?month=2026-03");
-      expect(screen.getByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
-        "href",
-        "/calendar?month=2026-03",
-      );
 
       // Changing the answers and finishing goes back there too
       fireEvent.click(screen.getByRole("button", { name: /Change answers/ }));

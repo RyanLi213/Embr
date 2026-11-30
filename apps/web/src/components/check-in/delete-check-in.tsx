@@ -15,7 +15,20 @@ import { cn } from "@/lib/utils";
  * "Delete this check-in": asks first, then deletes, then offers Undo for a
  * few seconds in case it was a mistake.
  */
-export function DeleteCheckIn({ checkIn, className }: { checkIn: CheckIn; className?: string }) {
+export function DeleteCheckIn({
+  checkIn,
+  size = "xl",
+  className,
+  questionClassName,
+}: {
+  checkIn: CheckIn;
+  /** The button's size, to match the buttons beside it */
+  size?: "xl" | "2xl";
+  /** For both the button and the "Delete...?" question that replaces it */
+  className?: string;
+  /** For the question only, for example to fill the rest of a row */
+  questionClassName?: string;
+}) {
   const [step, setStep] = useState<"idle" | "asking" | "deleting" | "failed">("idle");
   const [problem, setProblem] = useState<Problem>("server");
   const { remove, save } = useCheckInActions();
@@ -45,14 +58,18 @@ export function DeleteCheckIn({ checkIn, className }: { checkIn: CheckIn; classN
 
   if (step === "idle") {
     return (
-      <Button variant="destructive" size="xl" className={className} onClick={() => setStep("asking")}>
+      <Button variant="destructive" size={size} className={className} onClick={() => setStep("asking")}>
         <Trash2 aria-hidden /> Delete this check-in
       </Button>
     );
   }
 
   return (
-    <div role="group" aria-labelledby={questionId} className={cn("rounded-2xl bg-[#fdeaed] p-4", className)}>
+    <div
+      role="group"
+      aria-labelledby={questionId}
+      className={cn("rounded-2xl bg-[#fdeaed] p-4", className, questionClassName)}
+    >
       <p id={questionId} className="font-extrabold">
         Delete your check-in for {dayLabel(checkIn.date)}?
       </p>
@@ -64,7 +81,8 @@ export function DeleteCheckIn({ checkIn, className }: { checkIn: CheckIn; classN
           Couldn’t delete. {problemText(problem, "delete it")}
         </p>
       )}
-      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+      {/* Side by side when there's room, one under the other in a narrow space */}
+      <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
         <Button
           size="xl"
           // Solid red with white text: clear that this deletes, and readable on the pink box
