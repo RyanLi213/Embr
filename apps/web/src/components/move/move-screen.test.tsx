@@ -112,9 +112,12 @@ describe("MoveScreen", () => {
       renderInApp(<MoveScreen />);
 
       // Nov 21 moved in and left the browser; the two that differ wait
-      expect(
-        await screen.findByRole("heading", { level: 1, name: "You have 2 saved check-ins for Sunday, November 22" }),
-      ).toHaveFocus();
+      const question = await screen.findByRole("heading", {
+        level: 1,
+        name: "You have 2 saved check-ins for Sunday, November 22",
+      });
+      // Focus moves to it just after it appears (so screen readers announce it), so wait for that
+      await waitFor(() => expect(question).toHaveFocus());
       expect(screen.getByText("Moved 1 check-in into your account.")).toBeInTheDocument();
       expect(screen.getByText("Day 1 of 2")).toBeInTheDocument();
       expect(Object.keys(loadCheckIns())).toEqual(["2026-11-20", "2026-11-22"]);

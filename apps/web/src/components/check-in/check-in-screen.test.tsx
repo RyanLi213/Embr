@@ -55,7 +55,9 @@ describe("CheckInScreen", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: /Finish check-in/ }));
 
-    expect(await screen.findByRole("heading", { level: 1, name: "You did something kind for yourself." })).toHaveFocus();
+    const thanks = await screen.findByRole("heading", { level: 1, name: "You did something kind for yourself." });
+    // Focus moves to it just after it appears (so screen readers announce it), so wait for that
+    await waitFor(() => expect(thanks).toHaveFocus());
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: /Back to home/ })).toHaveAttribute("href", "/");
   });
