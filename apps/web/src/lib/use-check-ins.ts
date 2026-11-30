@@ -42,7 +42,9 @@ export function useCheckIns(months: readonly Month[]): CheckInsState {
   if (account.status === "loading") return LOADING;
   if (!signedIn) return browser === null ? LOADING : { status: "ready", checkIns: browser };
 
-  const failed = loaded.find((month) => month.isError);
+  // Only when there's nothing to show: if reloading a month fails, what was
+  // loaded before stays on screen (and so do answers being picked)
+  const failed = loaded.find((month) => month.isLoadingError);
   if (failed) {
     return {
       status: "failed",
@@ -90,7 +92,7 @@ export function useMonthCounts(year: number | null): MonthCountsState {
 
   if (year === null || account.status === "loading") return LOADING;
   if (!signedIn) return browser === null ? LOADING : { status: "ready", counts: countsIn(browser, year) };
-  if (loaded.isError) return { status: "failed" };
+  if (loaded.isLoadingError) return { status: "failed" };
   if (loaded.data === undefined) return LOADING;
   return { status: "ready", counts: countsIn(loaded.data, year) };
 }

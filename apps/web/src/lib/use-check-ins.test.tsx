@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { renderToString } from "react-dom/server";
@@ -8,7 +9,7 @@ import { renderHookInApp } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
 import type { CheckIn } from "./check-in";
-import { checkInsKey } from "./query-client";
+import { checkInsKey, yearKey } from "./query-client";
 import { saveCheckIn } from "./store-load-check-in";
 import { useBrowserCheckIns, useCheckIns, useMonthCounts, usePrefetchMonth } from "./use-check-ins";
 
@@ -38,6 +39,14 @@ function listenForMonths(answer: (from: string) => CheckIn[] = () => []) {
     }),
   );
   return asked;
+}
+
+/** Reloads everything loaded so far, and gives the result time to reach the screen */
+async function reloadAndSettle(client: QueryClient) {
+  await act(async () => {
+    await client.refetchQueries();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
 }
 
 describe("useCheckIns", () => {
@@ -115,6 +124,22 @@ describe("useCheckIns", () => {
     });
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
+  });
+
+  it("keeps a month that has loaded when reloading it fails", async () => {
+    signInAs();
+    listenForMonths(() => [checkIn("2026-11-22")]);
+    const { result, client } = renderHookInApp(() => useCheckIns([NOVEMBER]));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    server.use(http.get(`${API_URL}/v1/check-ins`, () => new HttpResponse(null, { status: 500 })));
+    await reloadAndSettle(client);
+
+    expect(client.getQueryState(checkInsKey("user_test", NOVEMBER))?.status).toBe("error");
+    expect(result.current).toEqual({
+      status: "ready",
+      checkIns: { "2026-11-22": expect.objectContaining(checkIn("2026-11-22")) },
+    });
   });
 
   it("fails if Clerk has no token (signed out meanwhile)", async () => {
@@ -206,6 +231,19 @@ describe("useMonthCounts", () => {
     );
     expect(client.getQueryData(checkInsKey("user_test", { year: 2026, month: 6 }))).toEqual({});
     expect(client.getQueryData(checkInsKey("user_test", NOVEMBER))).toBe(loadedEarlier);
+  });
+
+  it("keeps a year that has loaded when reloading it fails", async () => {
+    signInAs();
+    listenForMonths(() => [checkIn("2026-03-14")]);
+    const { result, client } = renderHookInApp(() => useMonthCounts(2026));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    server.use(http.get(`${API_URL}/v1/check-ins`, () => new HttpResponse(null, { status: 500 })));
+    await reloadAndSettle(client);
+
+    expect(client.getQueryState(yearKey("user_test", 2026))?.status).toBe("error");
+    expect(result.current).toEqual({ status: "ready", counts: { "2026-03": 1 } });
   });
 
   it("says it failed when the year couldn't load", async () => {
