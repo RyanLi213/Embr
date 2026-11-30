@@ -92,6 +92,9 @@ test("a signed-in check-in is saved to the account, so a fresh browser sees it",
   browser,
   baseURL,
 }) => {
+  // Two sign-ins with Clerk over the internet, a check-in and two accessibility
+  // scans: on a cold start that runs just past the usual 30 seconds, so give it 3 times as long
+  test.slow();
   const first = await signedInBrowser(browser, baseURL!);
   await emptyTheAccount(first.page);
 
