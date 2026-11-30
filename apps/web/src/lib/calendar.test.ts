@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   addMonths,
+  calendarHref,
   canStillCheckIn,
   checkInDayFrom,
+  countByMonth,
   dayLabel,
   describeDay,
+  monthFromAddress,
   monthKey,
   monthLabel,
   monthLayout,
@@ -15,6 +18,7 @@ import {
   monthRange,
   monthsOfDays,
   whenIs,
+  yearRange,
 } from "./calendar";
 
 describe("monthOf", () => {
@@ -111,6 +115,51 @@ describe("month helpers for loading check-ins", () => {
       { year: 2026, month: 12 },
     ]);
     expect(monthsOfDays(["2026-11-16", "2026-11-22"])).toEqual([{ year: 2026, month: 11 }]);
+  });
+
+  it("gives a year's first and last day", () => {
+    expect(yearRange(2026)).toEqual({ from: "2026-01-01", to: "2026-12-31" });
+  });
+
+  it("counts the days in each month, leaving out months with none", () => {
+    expect(countByMonth(["2026-03-01", "2026-03-14", "2026-11-22", "2025-03-02"])).toEqual({
+      "2026-03": 2,
+      "2026-11": 1,
+      "2025-03": 1,
+    });
+    expect(countByMonth([])).toEqual({});
+  });
+});
+
+describe("the month in the calendar's address", () => {
+  const thisMonth = { year: 2026, month: 11 };
+
+  it.each([
+    { name: "a past month", address: "2026-03", month: { year: 2026, month: 3 } },
+    { name: "a month years back", address: "2019-12", month: { year: 2019, month: 12 } },
+    { name: "this month", address: "2026-11", month: thisMonth },
+  ])("opens $name", ({ address, month }) => {
+    expect(monthFromAddress(address, thisMonth)).toEqual(month);
+  });
+
+  it.each([
+    { name: "no month", address: null },
+    { name: "an empty month", address: "" },
+    { name: "a month that doesn't exist", address: "2026-13" },
+    { name: "month zero", address: "2026-00" },
+    { name: "a month still to come", address: "2026-12" },
+    { name: "next year", address: "2027-05" },
+    { name: "a month without its leading zero", address: "2026-3" },
+    { name: "a whole day", address: "2026-03-14" },
+    { name: "a two-digit year", address: "0050-01" },
+    { name: "words", address: "hello" },
+  ])("falls back to this month for $name", ({ address }) => {
+    expect(monthFromAddress(address, thisMonth)).toEqual(thisMonth);
+  });
+
+  it("writes a month's address, and plain /calendar for this month", () => {
+    expect(calendarHref({ year: 2026, month: 3 })).toBe("/calendar?month=2026-03");
+    expect(calendarHref()).toBe("/calendar");
   });
 });
 

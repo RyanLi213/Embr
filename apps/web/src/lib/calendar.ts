@@ -39,6 +39,39 @@ export function monthRange(month: Month): { from: string; to: string } {
   return { from: dates[0], to: dates[dates.length - 1] };
 }
 
+/** The first and last day of a year, as YYYY-MM-DD */
+export function yearRange(year: number): { from: string; to: string } {
+  return { from: `${year}-01-01`, to: `${year}-12-31` };
+}
+
+/** How many of these days fall in each month, by month key ("2026-11"). Months with none are left out. */
+export function countByMonth(dates: Iterable<string>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const date of dates) {
+    const key = date.slice(0, 7);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * The month the calendar's address asks for (`?month=2026-03`), when it's a
+ * real month up to this one. Anything else (missing, `2026-13`, a month still
+ * to come, `hello`) means this month.
+ */
+export function monthFromAddress(requested: string | null | undefined, thisMonth: Month): Month {
+  // Four-digit years only: JavaScript reads years below 100 as 1900s
+  if (!requested || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(requested)) return thisMonth;
+  const month = monthOfDay(`${requested}-01`);
+  // Month keys sort in the same order as the months themselves
+  return monthKey(month) > monthKey(thisMonth) ? thisMonth : month;
+}
+
+/** The calendar's address for a month, or plain `/calendar` for this month */
+export function calendarHref(month?: Month): string {
+  return month ? `/calendar?month=${monthKey(month)}` : "/calendar";
+}
+
 /** The day `count` days later, or earlier when `count` is negative (YYYY-MM-DD) */
 export function addDays(date: string, count: number): string {
   const [year, month, day] = date.split("-").map(Number);
