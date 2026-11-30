@@ -23,27 +23,14 @@ Active tasks only. Finished tasks move to `DONE.md`.
 Web app only (`apps/web`). Each branch is merged into `main` through a pull
 request once CI passes.
 
-- [ ] Before 2027-02-24, when the Google Cloud free trial ends ($421.31 CAD of
-  credits, started 2026-11-25): upgrade to a paid billing account, or Google
-  switches the API off. The free monthly allowance still covers Embr after
-  that.
-- [ ] Now: calendar month picker (asked 2026-11-28; its own small branch,
-  `feature/month-picker`): open a list of months and jump straight to one,
-  instead of clicking the arrows 8 times to see 8 months ago. Agreed
-  2026-11-29: tapping the month name opens a year of Jan to Dec, each with the
-  number of days checked in; no limit going back; a "This month" button; the
-  month kept in the address, so Back returns to it; grey loading shapes while
-  a month loads. Also on this branch: "Delete this check-in" moves beside
-  "Change answers" on the check-in page.
-- [ ] Check-ins across midnight (found 2026-11-29; its own small branch, after
-  the month picker): the check-in page checks the clock every minute, so at
-  midnight (1) a check-in for 7 days ago turns into "This day is too long ago
-  to check in" while it's being answered, losing the answers, and (2) a
-  check-in for today started before midnight and finished after is saved to
-  the new day. Fix: remember the day when the check-in opens, use it until
-  it's saved, and clear it when the page is left (Next.js keeps left pages
-  alive). About 20 lines in `check-in-screen.tsx`, plus tests with a fake
-  clock.
+- [ ] Check-ins across midnight, `fix/midnight-check-ins` (found 2026-11-29,
+  built 2026-11-30; waiting for review and its pull request): the check-in
+  page keeps its day from the first answer until it's saved, so at midnight
+  answers are never lost (for 7 days ago, or on the last night of the month)
+  or saved to the wrong day. A half-done check-in for an earlier day says
+  which day it's for, with "Start today's check-in instead". Also: a failed
+  reload in the background keeps what's on screen, and the calendar forgets a
+  day tapped in the old month when the month changes by itself.
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
 - [ ] Ryan writes a unit test for `Page` in
@@ -101,6 +88,11 @@ Day colour on the calendar:
 
 ## Later
 
+- [ ] Before 2027-02-24, when the Google Cloud free trial ends ($421.31 CAD of
+  credits, started 2026-11-25): upgrade to a paid billing account, or Google
+  switches the API off (moved out of Milestone 2 on 2026-11-29: an account
+  setting, not milestone work). The free monthly allowance still covers Embr
+  after that.
 - [ ] Maybe switch the API to AWS later (Lambda, then ECS; S3 for files).
   Google Cloud is fine for now. On AWS's Free plan, don't turn on IAM Identity
   Center or AWS Organizations: they end the credits.
