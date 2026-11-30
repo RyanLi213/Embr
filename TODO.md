@@ -27,16 +27,8 @@ request once CI passes.
   credits, started 2026-11-25): upgrade to a paid billing account, or Google
   switches the API off. The free monthly allowance still covers Embr after
   that.
-- [ ] Now: calendar month picker (asked 2026-11-28; its own small branch,
-  `feature/month-picker`): open a list of months and jump straight to one,
-  instead of clicking the arrows 8 times to see 8 months ago. Agreed
-  2026-11-29: tapping the month name opens a year of Jan to Dec, each with the
-  number of days checked in; no limit going back; a "This month" button; the
-  month kept in the address, so Back returns to it; grey loading shapes while
-  a month loads. Also on this branch: "Delete this check-in" moves beside
-  "Change answers" on the check-in page.
-- [ ] Check-ins across midnight (found 2026-11-29; its own small branch, after
-  the month picker): the check-in page checks the clock every minute, so at
+- [ ] Next: check-ins across midnight (found 2026-11-29; its own small
+  branch): the check-in page checks the clock every minute, so at
   midnight (1) a check-in for 7 days ago turns into "This day is too long ago
   to check in" while it's being answered, losing the answers, and (2) a
   check-in for today started before midnight and finished after is saved to
