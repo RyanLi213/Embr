@@ -216,12 +216,11 @@ test("a missed day is checked in from the calendar, then deleted and put back wi
 
   await expect(page.getByText(`Checking in for ${label(yesterday)}`)).toBeVisible();
   await checkIn(page, "Noticeable");
+  // Back on the calendar, on yesterday's month even on the 1st of a month
   await page.getByRole("link", { name: "Back to calendar" }).click();
+  await expect(page).toHaveURL(new RegExp(`/calendar\\?month=${yesterday.slice(0, 7)}$`));
 
   // The day is coloured now, from the account
-  if (yesterday.slice(0, 7) !== day().slice(0, 7)) {
-    await page.getByRole("button", { name: "Previous month" }).click();
-  }
   await expect(square).not.toHaveAccessibleName(/no check-in/);
   await square.click();
   await page.getByRole("button", { name: "Delete this check-in" }).click();
