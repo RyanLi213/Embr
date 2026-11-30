@@ -5,10 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CheckIn } from "@/lib/check-in";
 import { loadCheckIns, saveCheckIn } from "@/lib/store-load-check-in";
 import { signInAs } from "@/test/clerk";
+import { currentAddress, visit } from "@/test/navigation";
 import { renderInApp, renderOnServer } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
 import { CalendarView } from "./calendar-view";
+
+// The calendar reads its month from the address
+vi.mock("next/navigation", () => import("@/test/navigation"));
 
 // Made-up answers: a good day unless a test changes some of them
 const checkIn = (date: string, answers: Partial<CheckIn> = {}): CheckIn => ({
@@ -29,10 +33,18 @@ const HARD = { pain: 4, stiffness: 3, energy: 2, mood: 2, overall: 2 };
 const day = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label}:`) });
 const details = () => screen.getByRole("region", { name: /day|check-in/i });
 const dayHeading = () => screen.getByRole("heading", { level: 2, name: /day|check-in/i });
+const monthHeading = (name: string) => screen.findByRole("heading", { level: 2, name });
+
+/** Opens the month picker from the month's name, and taps a month in it */
+function pickMonth(showing: string, picked: RegExp | string) {
+  fireEvent.click(screen.getByRole("button", { name: showing }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Choose a month" })).getByRole("button", { name: picked }));
+}
 
 describe("CalendarView", () => {
   beforeEach(() => {
     localStorage.clear();
+    visit("/calendar");
     // Only the clock is faked, so everything else runs as normal
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 22, 19)); // 7 pm on Sunday, November 22
@@ -205,6 +217,63 @@ describe("CalendarView", () => {
     expect(day("Sunday, November 22")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("keeps the month in the address, without adding steps to the browser's history", () => {
+    renderInApp(<CalendarView />);
+    const steps = window.history.length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+    expect(currentAddress()).toBe("/calendar?month=2026-10");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    // This month is plain /calendar
+    expect(currentAddress()).toBe("/calendar");
+    expect(window.history.length).toBe(steps);
+  });
+
+  it("opens on the month in the address, for example coming back from a check-in", () => {
+    saveCheckIn(checkIn("2026-03-14"));
+    visit("/calendar?month=2026-03");
+    renderInApp(<CalendarView />);
+
+    expect(screen.getByRole("heading", { name: "March 2026" })).toBeInTheDocument();
+    expect(day("Saturday, March 14")).toHaveAccessibleName("Saturday, March 14: good day");
+    expect(screen.getByRole("button", { name: "Next month" })).toBeEnabled();
+    expect(screen.getByRole("heading", { level: 2, name: "Pick a day" })).toBeInTheDocument();
+  });
+
+  it.each(["2027-05", "2026-13", "hello"])("shows this month for ?month=%s, and tidies the address", async (month) => {
+    visit(`/calendar?month=${month}`);
+    renderInApp(<CalendarView />);
+
+    expect(screen.getByRole("heading", { name: "November 2026" })).toBeInTheDocument();
+    await waitFor(() => expect(currentAddress()).toBe("/calendar"));
+  });
+
+  it("jumps to a month picked from the month picker", async () => {
+    saveCheckIn(checkIn("2026-03-14", HARD));
+    renderInApp(<CalendarView />);
+    fireEvent.click(day("Friday, November 20"));
+
+    pickMonth("November 2026", "Mar (March), 1 check-in, 2026");
+
+    expect(await monthHeading("March 2026")).toBeInTheDocument();
+    expect(day("Saturday, March 14")).toHaveAccessibleName("Saturday, March 14: hard day");
+    expect(currentAddress()).toBe("/calendar?month=2026-03");
+    // The day picked in November doesn't stay picked
+    expect(screen.getByRole("heading", { level: 2, name: "Pick a day" })).toBeInTheDocument();
+  });
+
+  it("goes back to this month from the month picker", async () => {
+    visit("/calendar?month=2025-06");
+    renderInApp(<CalendarView />);
+
+    pickMonth("June 2025", "This month");
+
+    expect(await monthHeading("November 2026")).toBeInTheDocument();
+    expect(currentAddress()).toBe("/calendar");
+    expect(day("Sunday, November 22")).toHaveAttribute("aria-pressed", "true");
+  });
+
   describe("signed in", () => {
     beforeEach(() => signInAs());
 
@@ -246,7 +315,78 @@ describe("CalendarView", () => {
       fail = false;
       fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
 
-      expect(await screen.findByRole("heading", { name: "November 2026" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: /^Sunday, November 22:/ })).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("keeps the month's name and arrows working when a month couldn't load", async () => {
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, ({ request }) =>
+          new URL(request.url).searchParams.get("from") === "2026-11-01"
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json([apiCheckIn(checkIn("2026-10-15"))]),
+        ),
+      );
+      renderInApp(<CalendarView />);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your check-ins");
+      expect(screen.getByRole("heading", { name: "November 2026" })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+
+      expect(await screen.findByRole("button", { name: "Thursday, October 15: good day" })).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("shows grey squares under the new month's name while it loads", async () => {
+      let arrive!: () => void;
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, async ({ request }) => {
+          if (new URL(request.url).searchParams.get("from") !== "2026-03-01") return HttpResponse.json([]);
+          await arrived;
+          return HttpResponse.json([apiCheckIn(checkIn("2026-03-14", HARD))]);
+        }),
+      );
+      visit("/calendar?month=2026-03");
+      renderInApp(<CalendarView />);
+
+      expect(await screen.findByText("Loading your check-ins")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "March 2026" })).toBeInTheDocument();
+      // No days that look empty while they load
+      expect(screen.queryByRole("button", { name: /^Saturday, March 14:/ })).not.toBeInTheDocument();
+
+      arrive();
+
+      expect(await screen.findByRole("button", { name: "Saturday, March 14: hard day" })).toBeInTheDocument();
+      expect(screen.queryByText("Loading your check-ins")).not.toBeInTheDocument();
+    });
+
+    it("shows a month picked from a loaded year straight away, without loading it again", async () => {
+      const asked: string[] = [];
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, ({ request }) => {
+          const url = new URL(request.url);
+          asked.push(`${url.searchParams.get("from")} to ${url.searchParams.get("to")}`);
+          return HttpResponse.json([apiCheckIn(checkIn("2026-03-14", HARD))]);
+        }),
+      );
+      renderInApp(<CalendarView />);
+      await screen.findByRole("button", { name: /^Sunday, November 22:/ });
+      fireEvent.click(screen.getByRole("button", { name: "November 2026" }));
+      const panel = screen.getByRole("dialog", { name: "Choose a month" });
+
+      fireEvent.click(await within(panel).findByRole("button", { name: "Mar (March), 1 check-in, 2026" }));
+
+      expect(day("Saturday, March 14")).toHaveAccessibleName("Saturday, March 14: hard day");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // November, October (loaded ahead) and the year: March came with the year
+      expect(asked.toSorted()).toEqual([
+        "2026-01-01 to 2026-12-31",
+        "2026-10-01 to 2026-10-31",
+        "2026-11-01 to 2026-11-30",
+      ]);
     });
 
     it("says when Embr can't be reached at all", async () => {

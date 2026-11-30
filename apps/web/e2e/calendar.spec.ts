@@ -33,7 +33,13 @@ const CHECK_INS = {
     note: "Felt better after a warm shower",
   }),
   "2026-11-21": day("2026-11-21"),
+  // Months back, for the month picker
+  "2026-03-02": day("2026-03-02"),
+  "2026-03-14": day("2026-03-14"),
 };
+
+/** The month's name above the calendar, which opens the month picker */
+const monthName = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 test.beforeEach(async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "embr-welcomed", value: "yes", url: baseURL! }]);
@@ -82,4 +88,83 @@ test("on a phone, tapping a day brings its details into view", async ({ page }) 
   const details = page.getByRole("heading", { name: "A harder day" });
   await page.getByRole("button", { name: "Friday, November 20: hard day" }).click();
   await expect(details).toBeInViewport();
+});
+
+test("a guest jumps months back with the month picker, and comes back to that month", async ({ page }) => {
+  await page.goto("/calendar");
+
+  // The picker shows the year, with how many days were checked in each month
+  await monthName(page, "November 2026").click();
+  const picker = page.getByRole("dialog", { name: "Choose a month" });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Nov (November), 3 check-ins, 2026" })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Dec (December) 2026" })).toBeDisabled();
+  await expectAccessible(page);
+
+  await picker.getByRole("button", { name: "Mar (March), 2 check-ins, 2026" }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByRole("heading", { name: "March 2026" })).toBeVisible();
+  await expect(page).toHaveURL(/\/calendar\?month=2026-03$/);
+
+  // Reloading keeps the month
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Saturday, March 14: good day" })).toBeVisible();
+
+  // Opening a day's check-in, then the browser's Back button, lands on March again
+  await page.getByRole("button", { name: "Saturday, March 14: good day" }).click();
+  await page.getByRole("link", { name: "Change answers" }).click();
+  await expect(page).toHaveURL(/\/check-in\?date=2026-03-14&change=1$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/calendar\?month=2026-03$/);
+  await expect(page.getByRole("heading", { name: "March 2026" })).toBeVisible();
+
+  // ...and so does the check-in page's own Back link
+  await page.goto("/check-in?date=2026-03-14");
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/calendar\?month=2026-03$/);
+  await expect(page.getByRole("heading", { name: "March 2026" })).toBeVisible();
+
+  // Back to this month in one tap
+  await monthName(page, "March 2026").click();
+  await page.getByRole("dialog", { name: "Choose a month" }).getByRole("button", { name: "This month" }).click();
+  await expect(page.getByRole("heading", { name: "November 2026" })).toBeVisible();
+  await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("on a phone, the month picker fits on the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar");
+
+  await monthName(page, "November 2026").click();
+
+  await expect(page.getByRole("dialog", { name: "Choose a month" })).toBeInViewport({ ratio: 1 });
+});
+
+test("a day's Delete button sits beside Change answers on a computer, and under it on a phone", async ({
+  page,
+}) => {
+  await page.goto("/check-in?date=2026-11-20");
+  const change = page.getByRole("button", { name: "Change answers" });
+  const remove = page.getByRole("button", { name: "Delete this check-in" });
+  const top = async (element: ReturnType<Page["getByRole"]>) => (await element.boundingBox())!.y;
+
+  await expect(remove).toBeVisible();
+  expect(await top(remove)).toBe(await top(change));
+  // The same width, side by side, with every word fitting inside (fonts differ between systems)
+  expect((await remove.boundingBox())!.width).toBe((await change.boundingBox())!.width);
+  for (const button of [change, remove]) {
+    expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+
+  // Asking "Delete...?" takes the button's place in the row
+  await remove.click();
+  const asking = page.getByRole("group", { name: "Delete your check-in for Friday, November 20?" });
+  await expect(asking).toBeVisible();
+  expect(await top(asking)).toBe(await top(change));
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(remove).toBeVisible();
+  expect(await top(remove)).toBeGreaterThan(await top(change));
 });

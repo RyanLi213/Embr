@@ -247,8 +247,8 @@ describe("CheckInFlow", () => {
     expect(screen.getByText(/Checking in for Friday, November 20/).closest("p")).toHaveTextContent(
       "Checking in for Friday, November 20 · Answer for how that day was, as best you remember.",
     );
-    // Back goes to the calendar, where past days are opened from
-    expect(screen.getByRole("link", { name: /Back/ })).toHaveAttribute("href", "/calendar");
+    // Back goes to the calendar, on the month the day was opened from
+    expect(screen.getByRole("link", { name: /Back/ })).toHaveAttribute("href", "/calendar?month=2026-11");
     unmount();
 
     const saved: CheckIn = { date: "2026-11-20", pain: 3, stiffness: 2, energy: 4, mood: 4, overall: 4, flare: false, note: "" };

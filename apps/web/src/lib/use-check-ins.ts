@@ -1,10 +1,10 @@
 import { useAuth } from "@clerk/nextjs";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { type Month, monthKey } from "./calendar";
+import { countByMonth, type Month, monthKey } from "./calendar";
 import { type Problem, problemOf } from "./problems";
-import { monthQuery } from "./query-client";
+import { checkInsKey, monthQuery, yearQuery } from "./query-client";
 import {
   type CheckIns,
   loadCheckIns,
@@ -19,7 +19,8 @@ export type CheckInsState =
   | { status: "failed"; problem: Problem; retry: () => void }
   | { status: "ready"; checkIns: CheckIns };
 
-const LOADING: CheckInsState = { status: "loading" };
+// Shared by both kinds of state below
+const LOADING = { status: "loading" } as const;
 
 /**
  * The check-ins for the months a screen shows, by day. This is the one place
@@ -32,15 +33,10 @@ export function useCheckIns(months: readonly Month[]): CheckInsState {
   const auth = useAuth();
   const signedIn = account.status === "signed-in";
 
+  // A month not loaded yet counts as loading, so screens show loading shapes
+  // instead of the new month looking empty
   const loaded = useQueries({
-    queries: months.map((month) => ({
-      ...monthQuery(auth, month),
-      enabled: signedIn,
-      // While a new month loads (the calendar's arrows), keep showing the last one
-      // instead of a blank screen, but never anyone else's check-ins
-      placeholderData: (previous: CheckIns | undefined, previousQuery?: { queryKey: readonly unknown[] }) =>
-        previousQuery?.queryKey[1] === auth.userId ? previous : undefined,
-    })),
+    queries: months.map((month) => ({ ...monthQuery(auth, month), enabled: signedIn })),
   });
 
   if (account.status === "loading") return LOADING;
@@ -56,6 +52,52 @@ export function useCheckIns(months: readonly Month[]): CheckInsState {
   }
   if (loaded.some((month) => month.data === undefined)) return LOADING;
   return { status: "ready", checkIns: Object.assign({}, ...loaded.map((month) => month.data)) };
+}
+
+/** Where the month picker's numbers (days checked in each month) are up to */
+export type MonthCountsState =
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ready"; counts: Record<string, number> };
+
+/**
+ * How many days were checked in each month of a year, by month key ("2026-03"),
+ * for the month picker. A guest's from this browser; a signed-in person's from
+ * their account, the whole year in one request. Each month of that year is then
+ * remembered too, so picking one shows it straight away. Nothing loads while
+ * `year` is null (the picker is closed).
+ */
+export function useMonthCounts(year: number | null): MonthCountsState {
+  const account = useAccount();
+  const browser = useBrowserCheckIns();
+  const auth = useAuth();
+  const client = useQueryClient();
+  const signedIn = account.status === "signed-in";
+
+  const loaded = useQuery({ ...yearQuery(auth, year ?? 0), enabled: signedIn && year !== null });
+
+  // Remember each month of the year that isn't remembered yet, as loaded at the same time
+  useEffect(() => {
+    if (!loaded.data || year === null) return;
+    for (let month = 1; month <= 12; month++) {
+      const key = checkInsKey(auth.userId ?? "", { year, month });
+      if (client.getQueryData(key) !== undefined) continue;
+      const prefix = `${monthKey({ year, month })}-`;
+      const days = Object.entries(loaded.data).filter(([date]) => date.startsWith(prefix));
+      client.setQueryData<CheckIns>(key, Object.fromEntries(days), { updatedAt: loaded.dataUpdatedAt });
+    }
+  }, [client, auth.userId, year, loaded.data, loaded.dataUpdatedAt]);
+
+  if (year === null || account.status === "loading") return LOADING;
+  if (!signedIn) return browser === null ? LOADING : { status: "ready", counts: countsIn(browser, year) };
+  if (loaded.isError) return { status: "failed" };
+  if (loaded.data === undefined) return LOADING;
+  return { status: "ready", counts: countsIn(loaded.data, year) };
+}
+
+/** Days checked in each month of one year */
+function countsIn(checkIns: CheckIns, year: number): Record<string, number> {
+  return countByMonth(Object.keys(checkIns).filter((date) => date.startsWith(`${year}-`)));
 }
 
 /**

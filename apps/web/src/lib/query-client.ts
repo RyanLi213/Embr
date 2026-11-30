@@ -1,7 +1,7 @@
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { type Month, monthKey } from "./calendar";
-import { loadMonth } from "./check-ins-api";
+import { loadMonth, loadYear } from "./check-ins-api";
 import { CheckInsError, isWorthRetrying } from "./problems";
 
 /**
@@ -30,6 +30,14 @@ export function checkInsKey(userId: string, month?: Month) {
   return month ? ["check-ins", userId, monthKey(month)] : ["check-ins", userId];
 }
 
+/**
+ * What a whole year of the signed-in person's check-ins is remembered under
+ * (for the month picker's numbers): "2026", beside months like "2026-11".
+ */
+export function yearKey(userId: string, year: number) {
+  return ["check-ins", userId, String(year)];
+}
+
 /** Who is signed in, and how to get their Clerk token (from Clerk's useAuth) */
 export type Auth = {
   userId: string | null | undefined;
@@ -48,5 +56,13 @@ export function monthQuery(auth: Auth, month: Month) {
   return queryOptions({
     queryKey: checkInsKey(auth.userId ?? "", month),
     queryFn: async () => loadMonth(await tokenFrom(auth), month),
+  });
+}
+
+/** How to load a whole year of the signed-in person's check-ins, and what to remember it as */
+export function yearQuery(auth: Auth, year: number) {
+  return queryOptions({
+    queryKey: yearKey(auth.userId ?? "", year),
+    queryFn: async () => loadYear(await tokenFrom(auth), year),
   });
 }

@@ -23,18 +23,27 @@ Active tasks only. Finished tasks move to `DONE.md`.
 Web app only (`apps/web`). Each branch is merged into `main` through a pull
 request once CI passes.
 
-- [ ] Now (`feature/api-online` merged 2026-11-27): make sign-up easier in Clerk
-  by lowering the minimum password length from 15 to 8 characters (decided
-  2026-11-27; Ryan wanted 6, but Clerk's lowest allowed minimum is 8). Keep
-  the leaked-password check. Change with
-  `pnpm dlx clerk@latest config patch --app app_3MUeJ7Uc9zQHcmrnf5sLIL0Dacv`
-  (`--dry-run` first).
 - [ ] Before 2027-02-24, when the Google Cloud free trial ends ($421.31 CAD of
   credits, started 2026-11-25): upgrade to a paid billing account, or Google
   switches the API off. The free monthly allowance still covers Embr after
   that.
-- [ ] Calendar month picker (asked 2026-11-28; its own small branch, next): open a list of months and jump straight to one,
-  instead of clicking the arrows 8 times to see 8 months ago
+- [ ] Now: calendar month picker (asked 2026-11-28; its own small branch,
+  `feature/month-picker`): open a list of months and jump straight to one,
+  instead of clicking the arrows 8 times to see 8 months ago. Agreed
+  2026-11-29: tapping the month name opens a year of Jan to Dec, each with the
+  number of days checked in; no limit going back; a "This month" button; the
+  month kept in the address, so Back returns to it; grey loading shapes while
+  a month loads. Also on this branch: "Delete this check-in" moves beside
+  "Change answers" on the check-in page.
+- [ ] Check-ins across midnight (found 2026-11-29; its own small branch, after
+  the month picker): the check-in page checks the clock every minute, so at
+  midnight (1) a check-in for 7 days ago turns into "This day is too long ago
+  to check in" while it's being answered, losing the answers, and (2) a
+  check-in for today started before midnight and finished after is saved to
+  the new day. Fix: remember the day when the check-in opens, use it until
+  it's saved, and clear it when the page is left (Next.js keeps left pages
+  alive). About 20 lines in `check-in-screen.tsx`, plus tests with a fake
+  clock.
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
 - [ ] Ryan writes a unit test for `Page` in
