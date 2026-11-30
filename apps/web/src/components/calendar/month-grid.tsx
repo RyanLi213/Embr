@@ -2,87 +2,124 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { ColourKey } from "@/components/check-in/colour-key";
 import { DAY_SQUARE } from "@/components/check-in/day-colours";
+import { LoadFailed } from "@/components/check-in/load-failed";
+import { LoadingOutline } from "@/components/loading/loading-outline";
 import { Button } from "@/components/ui/button";
-import { dayLabel, describeDay, type Month, monthLabel, monthLayout, whenIs } from "@/lib/calendar";
+import { addMonths, dayLabel, describeDay, type Month, monthKey, monthLayout, whenIs } from "@/lib/calendar";
 import { type CheckIn, type DayColour, dayColour } from "@/lib/check-in";
-import type { CheckIns } from "@/lib/store-load-check-in";
 import type { WeekDay } from "@/lib/today";
+import type { CheckInsState } from "@/lib/use-check-ins";
 import { cn } from "@/lib/utils";
+
+import { DayShape } from "./calendar-outline";
+import { MonthPicker } from "./month-picker";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+// Seven equal columns, shared by the weekday names and the days below them, so they line up
+const DAYS_GRID = "grid grid-cols-7 gap-[3px] md:gap-[7px]";
+
+/** Empty squares before the 1st, so it sits under the right weekday */
+function Blanks({ count }: { count: number }) {
+  return Array.from({ length: count }, (_, i) => <span key={`blank-${i}`} aria-hidden />);
+}
+
 type MonthGridProps = {
   month: Month;
+  /** Today's month: the calendar doesn't go past it */
+  thisMonth: Month;
   /** Today as YYYY-MM-DD */
   today: string;
-  checkIns: CheckIns;
+  /** The month's check-ins: loaded, still loading, or failed */
+  state: CheckInsState;
   /** The day whose details are showing, if any */
   selected: string | null;
   onSelect: (date: string) => void;
-  onPrevious: () => void;
-  onNext: () => void;
-  /** Off while showing this month: later months have no check-ins yet */
-  canGoNext: boolean;
+  /** Show another month: the arrows, or one picked from the month picker */
+  onShow: (month: Month) => void;
+  className?: string;
 };
 
-/** One month of days, Monday first, each coloured by its check-in. */
-export function MonthGrid({
-  month,
-  today,
-  checkIns,
-  selected,
-  onSelect,
-  onPrevious,
-  onNext,
-  canGoNext,
-}: MonthGridProps) {
+/**
+ * One month of days, Monday first, each coloured by its check-in. The arrows
+ * and the month picker stay usable while a month loads or if it fails.
+ */
+export function MonthGrid({ month, thisMonth, today, state, selected, onSelect, onShow, className }: MonthGridProps) {
   const { blanks, dates } = monthLayout(month);
 
   return (
     <section
       aria-labelledby="month-heading"
-      className="rounded-[22px] border border-border bg-card px-2.5 py-[17px] shadow-[0_6px_20px_rgb(55_36_21/0.035)] md:p-7"
+      className={cn(
+        "rounded-[22px] border border-border bg-card px-2.5 py-[17px] shadow-[0_6px_20px_rgb(55_36_21/0.035)] md:p-7",
+        className,
+      )}
     >
       <div className="mb-[22px] flex items-center justify-between px-1.5 md:px-0">
-        <MonthButton label="Previous month" onClick={onPrevious}>
+        <MonthButton label="Previous month" onClick={() => onShow(addMonths(month, -1))}>
           <ChevronLeft />
         </MonthButton>
         {/* Read out again when the month changes */}
-        <h2 id="month-heading" aria-live="polite" className="text-2xl font-extrabold tracking-[-0.02em]">
-          {monthLabel(month)}
+        <h2 id="month-heading" aria-live="polite">
+          <MonthPicker month={month} thisMonth={thisMonth} onPick={onShow} />
         </h2>
-        <MonthButton label="Next month" onClick={onNext} disabled={!canGoNext}>
+        {/* Off on this month: later months have no check-ins yet */}
+        <MonthButton
+          label="Next month"
+          onClick={() => onShow(addMonths(month, 1))}
+          disabled={monthKey(month) >= monthKey(thisMonth)}
+        >
           <ChevronRight />
         </MonthButton>
       </div>
 
-      <div className="grid grid-cols-7 gap-[3px] md:gap-[7px]">
-        {/* Each day's button already says its weekday, so screen readers skip these */}
-        {WEEKDAYS.map((weekday) => (
-          <span
-            key={weekday}
-            aria-hidden
-            className="pt-[5px] pb-2 text-center text-[10px] font-black text-muted-foreground uppercase"
-          >
-            {weekday}
-          </span>
-        ))}
-        {Array.from({ length: blanks }, (_, i) => (
-          <span key={`blank-${i}`} aria-hidden />
-        ))}
-        {dates.map((date) => (
-          <DaySquare
-            key={date}
-            date={date}
-            when={whenIs(date, today)}
-            checkIn={checkIns[date]}
-            selected={date === selected}
-            onSelect={onSelect}
-          />
-        ))}
-      </div>
+      {state.status === "failed" ? (
+        <LoadFailed
+          problem={state.problem}
+          onRetry={state.retry}
+          className="border-0 bg-transparent px-2 py-10"
+        />
+      ) : (
+        <>
+          <div className={DAYS_GRID}>
+            {/* Each day's button already says its weekday, so screen readers skip these */}
+            {WEEKDAYS.map((weekday) => (
+              <span
+                key={weekday}
+                aria-hidden
+                className="pt-[5px] pb-2 text-center text-[10px] font-black text-muted-foreground uppercase"
+              >
+                {weekday}
+              </span>
+            ))}
+          </div>
+          {state.status === "ready" ? (
+            <div className={cn(DAYS_GRID, "mt-[3px] md:mt-[7px]")}>
+              <Blanks count={blanks} />
+              {dates.map((date) => (
+                <DaySquare
+                  key={date}
+                  date={date}
+                  when={whenIs(date, today)}
+                  checkIn={state.checkIns[date]}
+                  selected={date === selected}
+                  onSelect={onSelect}
+                />
+              ))}
+            </div>
+          ) : (
+            // Grey squares where the days go, until the month's check-ins arrive
+            <LoadingOutline className={cn(DAYS_GRID, "mt-[3px] md:mt-[7px]")}>
+              <Blanks count={blanks} />
+              {dates.map((date) => (
+                <DayShape key={date} />
+              ))}
+            </LoadingOutline>
+          )}
 
-      <ColourKey className="mt-[22px] justify-center gap-x-3 md:gap-x-5" />
+          <ColourKey className="mt-[22px] justify-center gap-x-3 md:gap-x-5" />
+        </>
+      )}
     </section>
   );
 }
