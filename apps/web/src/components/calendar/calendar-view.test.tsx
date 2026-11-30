@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -272,6 +272,66 @@ describe("CalendarView", () => {
     expect(await monthHeading("November 2026")).toBeInTheDocument();
     expect(currentAddress()).toBe("/calendar");
     expect(day("Sunday, November 22")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  describe("when the clock passes midnight into a new month", () => {
+    beforeEach(() => {
+      // The page looks at the clock once a minute, so that timer is faked too
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 58)); // December 31
+    });
+
+    function passMidnight() {
+      act(() => {
+        vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+        vi.advanceTimersByTime(60_000);
+      });
+    }
+
+    it("moves to the new month and year, where the old one is still a step back", () => {
+      saveCheckIn(checkIn("2026-12-31"));
+      renderInApp(<CalendarView />);
+      expect(screen.getByRole("heading", { name: "December 2026" })).toBeInTheDocument();
+
+      passMidnight();
+
+      expect(screen.getByRole("heading", { name: "January 2027" })).toBeInTheDocument();
+      expect(day("Friday, January 1")).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+      expect(screen.getByRole("heading", { name: "December 2026" })).toBeInTheDocument();
+      expect(day("Thursday, December 31")).toHaveAccessibleName("Thursday, December 31: good day");
+    });
+
+    it("stays on a month that was asked for in the address", () => {
+      visit("/calendar?month=2026-12");
+      renderInApp(<CalendarView />);
+
+      passMidnight();
+
+      expect(screen.getByRole("heading", { name: "December 2026" })).toBeInTheDocument();
+      expect(currentAddress()).toBe("/calendar?month=2026-12");
+    });
+
+    it("shows today in the new month, instead of a day tapped in the old one", async () => {
+      signInAs();
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, ({ request }) => {
+          const from = new URL(request.url).searchParams.get("from");
+          return HttpResponse.json(from === "2026-12-01" ? [apiCheckIn(checkIn("2026-12-28"))] : []);
+        }),
+      );
+      renderInApp(<CalendarView />);
+      fireEvent.click(await screen.findByRole("button", { name: "Monday, December 28: good day" }));
+      expect(dayHeading()).toHaveTextContent("A good day");
+
+      passMidnight();
+      await screen.findByRole("button", { name: /^Friday, January 1:/ });
+
+      // December 28 was checked in, but January's days can't say so
+      expect(screen.queryByText(/Missed this day/)).not.toBeInTheDocument();
+      expect(details()).toHaveTextContent("Friday, January 1");
+      expect(screen.getByRole("link", { name: "Check in now" })).toBeInTheDocument();
+    });
   });
 
   describe("signed in", () => {

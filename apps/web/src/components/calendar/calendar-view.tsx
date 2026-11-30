@@ -4,7 +4,15 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { addMonths, calendarHref, type Month, monthFromAddress, monthKey, monthOf } from "@/lib/calendar";
+import {
+  addMonths,
+  calendarHref,
+  type Month,
+  monthFromAddress,
+  monthKey,
+  monthOf,
+  monthOfDay,
+} from "@/lib/calendar";
 import { toDateKey } from "@/lib/today";
 import { useCheckIns, usePrefetchMonth } from "@/lib/use-check-ins";
 import { useCurrentHour } from "@/lib/use-current-hour";
@@ -50,8 +58,11 @@ export function CalendarView() {
 
   const today = toDateKey(hour);
   const isThisMonth = monthKey(month) === monthKey(thisMonth);
+  // A day tapped in another month doesn't count: at midnight the calendar can
+  // move on to a new month by itself, where that day's check-in isn't loaded
+  const tapped = picked !== null && monthKey(monthOfDay(picked)) === shown ? picked : null;
   // Until a day is tapped, this month shows today, and other months show nothing
-  const selected = picked ?? (isThisMonth ? today : null);
+  const selected = tapped ?? (isThisMonth ? today : null);
 
   const showMonth = (next: Month) => {
     replaceAddress(monthKey(next) === monthKey(thisMonth) ? calendarHref() : calendarHref(next));

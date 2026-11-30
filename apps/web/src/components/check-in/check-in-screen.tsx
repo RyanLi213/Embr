@@ -34,25 +34,46 @@ type CheckInScreenProps = {
   startChanging?: boolean;
 };
 
+/** Where someone is up to on this page */
+type Visit = {
+  /** The check-in (or the day's answers if it's done), changing those answers, or the thank-you */
+  view: "start" | "changing" | "done";
+  /** The day being answered, once someone has started. Until then, the page follows the clock. */
+  day: string | null;
+  /** They asked for today's check-in instead of an older half-done one */
+  restarted?: boolean;
+};
+
+const START: Visit = { view: "start", day: null };
+
 /**
  * The /check-in page: the day's answers if there are some, otherwise the
  * check-in itself, and a thank-you once it is saved. Usually for today; the
  * calendar opens it for a past day too.
+ *
+ * The page looks at the clock every minute, so at midnight it moves on to the
+ * new day. But from the first answer on it keeps the day it was opened for,
+ * so answers are never lost at midnight, or saved to the wrong day.
  */
 export function CheckInScreen({ requestedDate, startChanging = false }: CheckInScreenProps) {
   const hour = useCurrentHour();
   const today = hour === null ? null : toDateKey(hour);
-  const date = today === null ? null : checkInDayFrom(requestedDate, today);
+  const [{ view, day, restarted }, setVisit] = useState<Visit>(
+    startChanging ? { view: "changing", day: null } : START,
+  );
+  const date = today === null ? null : (day ?? checkInDayFrom(requestedDate, today));
   const state = useCheckIns(date ? [monthOfDay(date)] : []);
-  const [view, setView] = useState<"start" | "changing" | "done">(startChanging ? "changing" : "start");
   const offerUndo = useOfferUndo();
   const { save } = useCheckInActions();
 
   // Next.js keeps a page's state while you visit other pages, and shows it
   // again when you come back. Start over on each visit instead, so a finished
   // check-in shows the day's answers next time, not the thank-you again.
-  // (An unfinished check-in still picks up where it was left.)
-  useEffect(() => () => setView("start"), []);
+  // (An unfinished check-in still picks up where it was left, for the same day.)
+  useEffect(
+    () => () => setVisit((left) => (left.view === "start" ? { view: "start", day: left.day } : START)),
+    [],
+  );
 
   // The day and its check-ins are only known in the browser
   if (date === null || today === null || state.status === "loading") {
@@ -65,19 +86,36 @@ export function CheckInScreen({ requestedDate, startChanging = false }: CheckInS
   const isPast = date < today;
   const saved = state.checkIns[date];
 
+  // The half-done day has been checked in somewhere else meanwhile (for
+  // example from the calendar), so there's nothing left to keep
+  if (saved && view === "start" && day !== null) setVisit(START);
+
   if (view === "done") return <CheckInDone date={date} isPast={isPast} />;
   if (saved && view === "start") {
     return (
-      <TodaySummary checkIn={saved} isToday={!isPast} onChangeAnswers={() => setView("changing")} />
+      <TodaySummary
+        checkIn={saved}
+        isToday={!isPast}
+        onChangeAnswers={() => setVisit({ view: "changing", day: date })}
+      />
     );
   }
-  if (!saved && !canStillCheckIn(date, today)) return <TooLongAgo date={date} />;
+  // A check-in already being answered can be finished
+  if (!saved && day === null && !canStillCheckIn(date, today)) return <TooLongAgo date={date} />;
+
+  // Today's check-in was started before midnight, and today is another day now
+  const leftOver = view === "start" && isPast && date !== checkInDayFrom(requestedDate, today);
 
   return (
     <CheckInFlow
+      // Another day starts with nothing picked
+      key={date}
       date={date}
       isPast={isPast}
       initial={view === "changing" ? saved : undefined}
+      focusQuestion={restarted}
+      onStarted={() => setVisit((visit) => ({ ...visit, day: date }))}
+      onStartToday={leftOver ? () => setVisit({ ...START, restarted: true }) : undefined}
       onSaved={() => {
         // Changing answers can be undone, in case someone really messed up
         if (view === "changing" && saved) {
@@ -86,9 +124,9 @@ export function CheckInScreen({ requestedDate, startChanging = false }: CheckInS
             undo: () => save(saved),
           });
         }
-        setView("done");
+        setVisit({ view: "done", day: date });
       }}
-      onExit={view === "changing" ? () => setView("start") : undefined}
+      onExit={view === "changing" ? () => setVisit(START) : undefined}
     />
   );
 }
@@ -101,10 +139,13 @@ function CheckInDone({ date, isPast }: { date: string; isPast: boolean }) {
     heading.current?.focus();
   }, []);
 
-  // A past day was opened from the calendar, so that's where to go back to, on its month
-  const back = isPast
-    ? { href: calendarHref(monthOfDay(date)), label: "Back to calendar" }
-    : { href: "/", label: "Back to home" };
+  // A past day shows on the calendar, so that's where to go back to, on its
+  // month. Decided once: midnight doesn't change a thank-you already on screen.
+  const [back] = useState(() =>
+    isPast
+      ? { href: calendarHref(monthOfDay(date)), label: "Back to calendar" }
+      : { href: "/", label: "Back to home" },
+  );
 
   return (
     <div className="mx-auto max-w-[860px]">

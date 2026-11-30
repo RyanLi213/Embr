@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +27,22 @@ const checkIn = (answers: Partial<CheckIn> = {}): CheckIn => ({
 });
 
 const heading = () => screen.getByRole("heading", { level: 1 });
+
+const ALL_ANSWERS = ["A whisper", "A little tight", "Burning bright", "Light", "A good day", "No"];
+
+/** Picks an answer to each question in turn, going on to the next one */
+function answer(...answers: string[]) {
+  for (const name of answers) {
+    fireEvent.click(screen.getByRole("radio", { name }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+  }
+}
+
+/** Taps Finish, and waits for the thank-you */
+async function finish() {
+  fireEvent.click(screen.getByRole("button", { name: /Finish check-in/ }));
+  await screen.findByRole("heading", { level: 1, name: "You did something kind for yourself." });
+}
 
 describe("CheckInScreen", () => {
   beforeEach(() => {
@@ -228,8 +245,275 @@ describe("CheckInScreen", () => {
     );
   });
 
+  describe("when the clock passes midnight", () => {
+    const TOMORROW = "2026-11-23";
+    const NOTE = /Checking in for Sunday, November 22/;
+    const startToday = () => screen.queryByRole("button", { name: /Start today’s check-in instead/ });
+
+    beforeEach(() => {
+      // The page looks at the clock once a minute, so that timer is faked too
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      vi.setSystemTime(new Date(2026, 10, 22, 23, 58));
+    });
+
+    function passMidnight(time = new Date(2026, 10, 23, 0, 1)) {
+      act(() => {
+        vi.setSystemTime(time);
+        vi.advanceTimersByTime(60_000);
+      });
+    }
+
+    /** The page as Next.js keeps it: hidden once someone leaves, shown again when they come back */
+    function renderLeavable(page = <CheckInScreen />) {
+      const show = (mode: "visible" | "hidden") => <Activity mode={mode}>{page}</Activity>;
+      const { rerender } = renderInApp(show("visible"));
+      return { leave: () => rerender(show("hidden")), comeBack: () => rerender(show("visible")) };
+    }
+
+    it("keeps today's half-done check-in on the day it was started, and says so", async () => {
+      renderInApp(<CheckInScreen />);
+      answer("Loud");
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+
+      passMidnight();
+
+      // Same question, and the answers are still there
+      expect(heading()).toHaveTextContent("How stiff do you feel?");
+      expect(screen.getByText(NOTE)).toBeInTheDocument();
+      answer("A little tight", "Burning bright", "Light", "A good day", "No");
+      await finish();
+
+      expect(Object.keys(loadCheckIns())).toEqual([TODAY]);
+      expect(loadCheckIns()[TODAY].pain).toBe(4);
+      // It's a past day now, so the calendar is where it shows: both ways back go there
+      expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/calendar?month=2026-11");
+      expect(screen.getByRole("link", { name: /Back to calendar/ })).toHaveAttribute(
+        "href",
+        "/calendar?month=2026-11",
+      );
+    });
+
+    it("lets a check-in for 7 days ago be finished, instead of turning into too long ago", async () => {
+      renderInApp(<CheckInScreen requestedDate="2026-11-15" />);
+      answer("Loud");
+
+      passMidnight();
+
+      expect(heading()).toHaveTextContent("How stiff do you feel?");
+      // It was opened for that day, so there's no today's check-in to start instead
+      expect(startToday()).not.toBeInTheDocument();
+      answer("A little tight", "Burning bright", "Light", "A good day", "No");
+      await finish();
+      expect(Object.keys(loadCheckIns())).toEqual(["2026-11-15"]);
+    });
+
+    it("saves changed answers to the day they're for, and Undo puts that day back", async () => {
+      saveCheckIn(checkIn({ pain: 4 }));
+      renderInApp(<CheckInScreen />);
+      fireEvent.click(screen.getByRole("button", { name: /Change answers/ }));
+
+      passMidnight();
+
+      expect(screen.getByText("Changing your check-in for Sunday, November 22")).toBeInTheDocument();
+      // Nothing is half done here: going back keeps the saved answers
+      expect(startToday()).not.toBeInTheDocument();
+      answer("Not there");
+      for (let step = 0; step < 5; step += 1) fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+      await finish();
+      expect(Object.keys(loadCheckIns())).toEqual([TODAY]);
+      expect(loadCheckIns()[TODAY].pain).toBe(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(await screen.findByText("Done, it’s back the way it was.")).toBeInTheDocument();
+      expect(Object.keys(loadCheckIns())).toEqual([TODAY]);
+      expect(loadCheckIns()[TODAY].pain).toBe(4);
+    });
+
+    it("goes back from changing yesterday's answers to the new day, keeping the saved ones", () => {
+      saveCheckIn(checkIn({ pain: 4 }));
+      renderInApp(<CheckInScreen />);
+      fireEvent.click(screen.getByRole("button", { name: /Change answers/ }));
+      fireEvent.click(screen.getByRole("radio", { name: "Not there" }));
+      passMidnight();
+
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+      expect(heading()).toHaveTextContent("How is your pain today?");
+      expect(screen.queryByText(/Changing your check-in/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("radio", { checked: true })).not.toBeInTheDocument();
+      expect(loadCheckIns()[TODAY].pain).toBe(4);
+    });
+
+    it("becomes the new day's check-in if nothing was answered yet", async () => {
+      renderInApp(<CheckInScreen />);
+
+      passMidnight();
+
+      expect(screen.queryByText(/Checking in for/)).not.toBeInTheDocument();
+      answer(...ALL_ANSWERS);
+      await finish();
+      expect(Object.keys(loadCheckIns())).toEqual([TOMORROW]);
+    });
+
+    it("becomes too long ago if nothing was answered yet for 7 days ago", () => {
+      renderInApp(<CheckInScreen requestedDate="2026-11-15" />);
+
+      passMidnight();
+
+      expect(heading()).toHaveTextContent("This day is too long ago to check in");
+    });
+
+    it("becomes the new day's check-in when showing today's answers", () => {
+      saveCheckIn(checkIn());
+      renderInApp(<CheckInScreen />);
+      expect(heading()).toHaveTextContent("Here’s how today felt.");
+
+      passMidnight();
+
+      expect(heading()).toHaveTextContent("How is your pain today?");
+      expect(loadCheckIns()[TODAY]).toBeDefined();
+    });
+
+    it("doesn't change a thank-you that is already on screen", async () => {
+      renderInApp(<CheckInScreen />);
+      answer(...ALL_ANSWERS);
+      await finish();
+
+      passMidnight();
+
+      expect(heading()).toHaveTextContent("You did something kind for yourself.");
+      expect(screen.getByRole("link", { name: /Back to home/ })).toHaveAttribute("href", "/");
+    });
+
+    it("keeps its day after leaving and coming back the same day", () => {
+      const { leave, comeBack } = renderLeavable();
+      answer("Loud");
+      leave();
+      comeBack();
+      expect(heading()).toHaveTextContent("How stiff do you feel?");
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+
+      passMidnight();
+
+      expect(heading()).toHaveTextContent("How stiff do you feel?");
+      expect(screen.getByText(NOTE)).toBeInTheDocument();
+    });
+
+    it("comes back to yesterday's half-done check-in, then to today's once it's finished", async () => {
+      const { leave, comeBack } = renderLeavable();
+      answer("Loud");
+      leave();
+      passMidnight(new Date(2026, 10, 23, 8));
+      comeBack();
+
+      expect(heading()).toHaveTextContent("How stiff do you feel?");
+      expect(screen.getByText(NOTE)).toBeInTheDocument();
+      expect(startToday()).toBeInTheDocument();
+      answer("A little tight", "Burning bright", "Light", "A good day", "No");
+      await finish();
+      expect(Object.keys(loadCheckIns())).toEqual([TODAY]);
+
+      leave();
+      comeBack();
+      expect(heading()).toHaveTextContent("How is your pain today?");
+      expect(screen.queryByText(/Checking in for/)).not.toBeInTheDocument();
+    });
+
+    it("comes back to today after leaving while changing yesterday's answers", () => {
+      saveCheckIn(checkIn({ pain: 4 }));
+      const { leave, comeBack } = renderLeavable();
+      fireEvent.click(screen.getByRole("button", { name: /Change answers/ }));
+      leave();
+      passMidnight(new Date(2026, 10, 23, 8));
+      comeBack();
+
+      expect(heading()).toHaveTextContent("How is your pain today?");
+      expect(screen.queryByText(/Changing your check-in/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("radio", { checked: true })).not.toBeInTheDocument();
+    });
+
+    it("starts today's check-in instead when asked, dropping yesterday's half-done answers", async () => {
+      renderInApp(<CheckInScreen />);
+      answer("Loud", "Stiff");
+      passMidnight();
+
+      fireEvent.click(startToday()!);
+
+      expect(heading()).toHaveTextContent("How is your pain today?");
+      // The button is gone, so focus moves to the question, and screen readers read it out
+      expect(heading()).toHaveFocus();
+      expect(screen.queryByText(/Checking in for/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("radio", { checked: true })).not.toBeInTheDocument();
+      answer(...ALL_ANSWERS);
+      await finish();
+      expect(Object.keys(loadCheckIns())).toEqual([TOMORROW]);
+      expect(screen.getByRole("link", { name: /Back to home/ })).toBeInTheDocument();
+    });
+
+    it("moves on to today if yesterday was checked in somewhere else meanwhile", () => {
+      const { leave, comeBack } = renderLeavable();
+      answer("Loud");
+      leave();
+      passMidnight(new Date(2026, 10, 23, 8));
+      act(() => saveCheckIn(checkIn())); // for example from the calendar
+      comeBack();
+
+      expect(heading()).toHaveTextContent("How is your pain today?");
+      expect(screen.queryByText(/Checking in for/)).not.toBeInTheDocument();
+    });
+
+    it("keeps a signed-in person's answers on the last night of the month", async () => {
+      vi.setSystemTime(new Date(2026, 10, 30, 23, 58));
+      signInAs();
+      renderInApp(<CheckInScreen />);
+      await screen.findByRole("heading", { level: 1, name: "How is your pain today?" });
+      answer("Loud");
+
+      // December's check-ins have never been loaded, and don't need to be yet
+      passMidnight(new Date(2026, 11, 1, 0, 1));
+
+      expect(heading()).toHaveTextContent("How stiff do you feel?");
+      expect(screen.getByText(/Checking in for Monday, November 30/)).toBeInTheDocument();
+
+      // Starting today's loads December first, then asks the first question
+      fireEvent.click(startToday()!);
+      expect(screen.getByText("Loading your check-ins")).toBeInTheDocument();
+      const question = await screen.findByRole("heading", { level: 1, name: "How is your pain today?" });
+      expect(question).toHaveFocus();
+    });
+  });
+
   describe("signed in", () => {
     beforeEach(() => signInAs());
+    afterEach(() => focusManager.setFocused(undefined));
+
+    it("keeps the answers when reloading in the background fails", async () => {
+      renderInApp(<CheckInScreen />);
+      await screen.findByRole("heading", { level: 1, name: "How is your pain today?" });
+      answer("Loud");
+
+      // Coming back to the tab after a while reloads what's on screen
+      let asked = 0;
+      server.use(
+        http.get(`${API_URL}/v1/check-ins`, () => {
+          asked += 1;
+          return new HttpResponse(null, { status: 500 });
+        }),
+      );
+      vi.setSystemTime(new Date(2026, 10, 22, 19, 1));
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => expect(asked).toBe(1));
+      // Give the failure time to reach the screen
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(heading()).toHaveTextContent("How stiff do you feel?");
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByRole("radio", { name: "Loud" })).toBeChecked();
+    });
 
     it("shows today's answers from the account", async () => {
       server.use(
