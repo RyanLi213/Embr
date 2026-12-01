@@ -1,6 +1,6 @@
 /**
- * What can go wrong when loading or saving check-ins, in the person's terms,
- * and the words every screen shows for each. One place, so the same problem
+ * What can go wrong when starting, or when loading or saving check-ins, in the
+ * person's terms, and the words every screen shows for each. One place, so the same problem
  * always reads the same way.
  */
 
@@ -9,8 +9,16 @@
  * - `server`: Embr answered, but with an error
  * - `signed-out`: the person's sign-in has expired
  * - `browser`: this browser wouldn't save a guest's change
+ * - `storage-blocked`: Embr can't start, because this browser blocks storage
+ * - `not-started`: Embr can't start, because our sign-in service (Clerk) didn't
  */
-export type Problem = "unreachable" | "server" | "signed-out" | "browser";
+export type Problem =
+  | "unreachable"
+  | "server"
+  | "signed-out"
+  | "browser"
+  | "storage-blocked"
+  | "not-started";
 
 /** Loading or saving check-ins didn't work. `problem` says why, for the screen. */
 export class CheckInsError extends Error {
@@ -40,6 +48,18 @@ export function isWorthRetrying(error: unknown): boolean {
   return error instanceof CheckInsError && (error.problem === "unreachable" || (error.status ?? 0) >= 500);
 }
 
+/** The heading above what went wrong, for a screen that couldn't load */
+export function problemTitle(problem: Problem): string {
+  switch (problem) {
+    case "storage-blocked":
+      return "This browser is blocking storage";
+    case "not-started":
+      return "Couldn’t start Embr";
+    default:
+      return "Couldn’t load your check-ins";
+  }
+}
+
 /**
  * The sentences that say what went wrong and what to do about it.
  * `signInTo` finishes "Sign in again to …", for example "see your check-ins".
@@ -54,5 +74,9 @@ export function problemText(problem: Problem, signInTo: string): string {
       return `Your sign-in has expired. Sign in again to ${signInTo}.`;
     case "browser":
       return "This browser didn’t let Embr save the change. Check that it lets websites save data, then try again.";
+    case "storage-blocked":
+      return "Embr needs it to start. Allow cookies and site data for Embr in your browser’s settings, or open Embr in another browser, then try again.";
+    case "not-started":
+      return "Our sign-in service couldn’t start. It may be down, so try again in a few minutes. If it keeps happening, check your internet connection or try another network.";
   }
 }

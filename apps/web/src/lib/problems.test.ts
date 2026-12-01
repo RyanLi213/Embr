@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CheckInsError, isWorthRetrying, problemOf, problemText } from "./problems";
+import { CheckInsError, isWorthRetrying, problemOf, problemText, problemTitle } from "./problems";
 
 describe("what went wrong", () => {
   it("comes from the error, and anything unexpected counts as on our side", () => {
@@ -38,6 +38,23 @@ describe("the words for each problem", () => {
     expect(problemText("browser", "see your check-ins")).toBe(
       "This browser didn’t let Embr save the change. Check that it lets websites save data, then try again.",
     );
+  });
+
+  it("say when it's this browser, and when it may be us, if Embr couldn't start", () => {
+    expect(problemTitle("storage-blocked")).toBe("This browser is blocking storage");
+    expect(problemText("storage-blocked", "see your check-ins")).toBe(
+      "Embr needs it to start. Allow cookies and site data for Embr in your browser’s settings, or open Embr in another browser, then try again.",
+    );
+    expect(problemTitle("not-started")).toBe("Couldn’t start Embr");
+    expect(problemText("not-started", "see your check-ins")).toBe(
+      "Our sign-in service couldn’t start. It may be down, so try again in a few minutes. If it keeps happening, check your internet connection or try another network.",
+    );
+  });
+
+  it("have the same title for every problem with loading", () => {
+    for (const problem of ["unreachable", "server", "signed-out", "browser"] as const) {
+      expect(problemTitle(problem)).toBe("Couldn’t load your check-ins");
+    }
   });
 
   it("finish the sign-in message with what signing in is for", () => {
