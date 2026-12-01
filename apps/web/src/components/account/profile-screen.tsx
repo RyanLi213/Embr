@@ -50,8 +50,7 @@ export function ProfileScreen() {
         </dl>
 
         <p className="mt-5 text-sm leading-[1.5] text-muted-foreground">
-          Your check-ins are still saved in this browser for now. Saving them to your account is
-          coming next.
+          Your check-ins are saved to your account. You’ll see them on any device where you sign in.
         </p>
 
         <Button

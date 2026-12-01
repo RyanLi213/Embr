@@ -49,6 +49,9 @@ describe("ProfileScreen", () => {
     expect(heading()).toHaveTextContent("Alex Example");
     expect(screen.getByText("alex@example.com")).toBeInTheDocument();
     expect(screen.getByText("+15550100")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your check-ins are saved to your account. You’ll see them on any device where you sign in."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Sign in/ })).not.toBeInTheDocument();
   });
 
