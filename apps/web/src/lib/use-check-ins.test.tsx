@@ -4,12 +4,13 @@ import { http, HttpResponse } from "msw";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clerkStillLoading, fakeClerk, signInAs } from "@/test/clerk";
+import { clerkStillLoading, fakeClerk, resetFakeClerk, signInAs } from "@/test/clerk";
 import { renderHookInApp } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
 import type { CheckIn } from "./check-in";
 import { checkInsKey, yearKey } from "./query-client";
+import { START_LIMIT_SECONDS } from "./start-watch";
 import { saveCheckIn } from "./store-load-check-in";
 import { useBrowserCheckIns, useCheckIns, useMonthCounts, usePrefetchMonth } from "./use-check-ins";
 
@@ -70,6 +71,25 @@ describe("useCheckIns", () => {
     const { result } = renderHookInApp(() => useCheckIns([NOVEMBER]));
 
     expect(result.current).toEqual({ status: "loading" });
+  });
+
+  it("says so when Clerk never starts, instead of loading forever, and carries on if it starts late", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      saveCheckIn(checkIn("2026-11-22"));
+      clerkStillLoading();
+      const { result, rerender } = renderHookInApp(() => useCheckIns([NOVEMBER]));
+      expect(result.current).toEqual({ status: "loading" });
+
+      act(() => vi.advanceTimersByTime(START_LIMIT_SECONDS * 1000));
+      expect(result.current).toMatchObject({ status: "failed", problem: "not-started" });
+
+      resetFakeClerk(); // started, as a guest
+      rerender();
+      expect(result.current).toMatchObject({ status: "ready" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gives a signed-in person their account's check-ins, one request per month, never the browser's", async () => {

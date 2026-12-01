@@ -1,11 +1,12 @@
 import type { ApiImportResult } from "@embr/api-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckIn } from "@/lib/check-in";
 import { loadCheckIns, saveCheckIn } from "@/lib/store-load-check-in";
-import { signInAs } from "@/test/clerk";
+import { START_LIMIT_SECONDS } from "@/lib/start-watch";
+import { clerkStillLoading, signInAs } from "@/test/clerk";
 import { renderInApp } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
@@ -55,6 +56,21 @@ const heading = () => screen.getByRole("heading", { level: 1 });
 describe("MoveScreen", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it("shows grey shapes, then says so, when Clerk never starts", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      clerkStillLoading();
+      renderInApp(<MoveScreen />);
+      expect(screen.getByText("Loading your check-ins")).toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(START_LIMIT_SECONDS * 1000));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t start Embr");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks a guest to sign in first", () => {

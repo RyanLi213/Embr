@@ -6,6 +6,7 @@ import { ArrowRight, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { LoadFailed } from "@/components/check-in/load-failed";
 import { CardOutline } from "@/components/loading/loading-outline";
 import { Kicker } from "@/components/shell/page";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,6 +16,8 @@ import { answerLabel, QUESTIONS, summaryOf } from "@/lib/check-in-questions";
 import { importCheckIns } from "@/lib/check-ins-api";
 import { type Problem, problemOf, problemText } from "@/lib/problems";
 import { checkInsKey, tokenFrom } from "@/lib/query-client";
+import { reloadPage } from "@/lib/reload-page";
+import { useStartProblem } from "@/lib/start-watch";
 import { type CheckIns, deleteCheckIns } from "@/lib/store-load-check-in";
 import { useAccount } from "@/lib/use-account";
 import { useCheckInActions } from "@/lib/use-check-in-actions";
@@ -54,6 +57,7 @@ const TEXT = "text-base leading-[1.55] text-muted-foreground md:text-[17px]";
  */
 export function MoveScreen() {
   const account = useAccount();
+  const startProblem = useStartProblem();
   const browser = useBrowserCheckIns();
   const auth = useAuth();
   const client = useQueryClient();
@@ -124,6 +128,9 @@ export function MoveScreen() {
     }
   }
 
+  if (account.status === "loading" && startProblem) {
+    return <LoadFailed problem={startProblem} onRetry={reloadPage} className={PAGE} />;
+  }
   if (account.status === "loading" || browser === null) return <CardOutline />;
 
   if (!signedIn) {

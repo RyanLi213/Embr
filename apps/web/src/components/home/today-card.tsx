@@ -9,7 +9,7 @@ import { Kicker } from "@/components/shell/page";
 import { buttonVariants } from "@/components/ui/button";
 import { monthOf } from "@/lib/calendar";
 import { summaryOf } from "@/lib/check-in-questions";
-import { problemText } from "@/lib/problems";
+import { problemText, problemTitle } from "@/lib/problems";
 import { toDateKey } from "@/lib/today";
 import { useCheckIns } from "@/lib/use-check-ins";
 import { useCurrentHour } from "@/lib/use-current-hour";
@@ -61,7 +61,7 @@ export function TodayCard() {
               id="today-heading"
               className="mt-2 mb-2 max-w-[560px] text-[29px] leading-[1.1] font-extrabold tracking-[-0.025em] md:text-[clamp(28px,3vw,38px)]"
             >
-              Couldn’t load your check-ins
+              {problemTitle(state.problem)}
             </h2>
             <p className="mb-6 max-w-[550px] text-base leading-[1.55] text-muted-foreground md:text-[17px]">
               {problemText(state.problem, "see your check-ins")}

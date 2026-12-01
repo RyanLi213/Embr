@@ -2,7 +2,7 @@ import { LogIn, RotateCw } from "lucide-react";
 import Link from "next/link";
 
 import { Button, buttonVariants } from "@/components/ui/button";
-import { type Problem, problemText } from "@/lib/problems";
+import { type Problem, problemText, problemTitle } from "@/lib/problems";
 import { cn } from "@/lib/utils";
 
 /**
@@ -47,7 +47,7 @@ export function LoadFailed({
       role="alert"
       className={cn("rounded-[22px] border border-border bg-card px-[22px] py-7 text-center", className)}
     >
-      <p className="text-lg font-extrabold">Couldn’t load your check-ins</p>
+      <p className="text-lg font-extrabold">{problemTitle(problem)}</p>
       <p className="mt-1 text-muted-foreground">{problemText(problem, "see your check-ins")}</p>
       <ProblemAction problem={problem} onRetry={onRetry} className="mt-5" />
     </div>
