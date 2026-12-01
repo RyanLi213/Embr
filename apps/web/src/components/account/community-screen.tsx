@@ -3,6 +3,8 @@
 import { ComingSoon } from "@/components/coming-soon";
 import { useAccount } from "@/lib/use-account";
 
+import { WaitForAccount } from "./wait-for-account";
+
 const TITLE = "You shouldn’t have to do this alone.";
 const BODY =
   "Community will be a thoughtful place to share, listen, and learn with people who understand.";
@@ -11,7 +13,7 @@ const BODY =
 export function CommunityScreen() {
   const account = useAccount();
 
-  if (account.status === "loading") return <div aria-busy className="min-h-screen" />;
+  if (account.status === "loading") return <WaitForAccount />;
 
   if (account.status === "guest") {
     return (

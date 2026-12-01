@@ -1,12 +1,14 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GuestBanner } from "@/components/check-in/guest-banner";
 import { MoveCheckInsCard } from "@/components/check-in/move-check-ins-card";
 import { CommunityLink } from "@/components/home/community-link";
 import type { CheckIn } from "@/lib/check-in";
 import { saveCheckIn } from "@/lib/store-load-check-in";
+import { START_LIMIT_SECONDS } from "@/lib/start-watch";
 import { clerkStillLoading, fakeClerk, signInAs } from "@/test/clerk";
+import { renderInApp } from "@/test/render";
 
 const checkIn = (date: string): CheckIn => ({
   date,
@@ -68,10 +70,10 @@ describe("ProfileScreen", () => {
 
   it("waits for Clerk instead of flashing the wrong page", () => {
     clerkStillLoading();
-    const { container } = render(<ProfileScreen />);
+    render(<ProfileScreen />);
 
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
-    expect(container.firstChild).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading");
   });
 });
 
@@ -98,6 +100,30 @@ describe("CommunityScreen", () => {
     render(<CommunityScreen />);
 
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+  });
+});
+
+describe("when Clerk never starts", () => {
+  it.each([
+    { name: "Profile", page: <ProfileScreen /> },
+    { name: "Community", page: <CommunityScreen /> },
+  ])("$name shows grey shapes, then says so", ({ page }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      clerkStillLoading();
+      renderInApp(page);
+      expect(screen.getByText("Loading")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(START_LIMIT_SECONDS * 1000));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t start Embr");
+      expect(screen.getByRole("button", { name: /Try again/ })).toBeInTheDocument();
+      expect(screen.queryByText("Loading")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -115,6 +141,20 @@ describe("GuestBanner", () => {
 
     expect(screen.getByText("Your check-ins are saved to your account")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("says nothing when Clerk never starts, since nobody knows if they're signed in", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      clerkStillLoading();
+      renderInApp(<GuestBanner />);
+
+      act(() => vi.advanceTimersByTime(START_LIMIT_SECONDS * 1000));
+
+      expect(screen.queryByText("Your check-ins are saved on this browser")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks signed-in people to move check-ins still in this browser, and 'Not now' waits", () => {

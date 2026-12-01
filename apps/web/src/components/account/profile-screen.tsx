@@ -8,12 +8,14 @@ import { Kicker } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/lib/use-account";
 
+import { WaitForAccount } from "./wait-for-account";
+
 /** The /profile page: your account when signed in, an invitation to sign in when not. */
 export function ProfileScreen() {
   const account = useAccount();
   const { signOut } = useClerk();
 
-  if (account.status === "loading") return <div aria-busy className="min-h-screen" />;
+  if (account.status === "loading") return <WaitForAccount />;
 
   if (account.status === "guest") {
     return (

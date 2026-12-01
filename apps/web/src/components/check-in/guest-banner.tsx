@@ -3,6 +3,7 @@
 import { CloudCheck, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
+import { useStartProblem } from "@/lib/start-watch";
 import { useAccount } from "@/lib/use-account";
 
 import { MoveCheckInsCard } from "./move-check-ins-card";
@@ -14,6 +15,8 @@ import { MoveCheckInsCard } from "./move-check-ins-card";
  */
 export function GuestBanner() {
   const signedIn = useAccount().status === "signed-in";
+  // When Embr can't start, we don't know where their check-ins live
+  if (useStartProblem()) return null;
 
   const banner = (
     <div className="flex flex-col gap-3 rounded-[18px] border border-[#d6e1f5] bg-[#f0f5ff] p-4 sm:flex-row sm:items-center md:px-5">

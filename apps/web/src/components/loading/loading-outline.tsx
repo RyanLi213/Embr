@@ -4,12 +4,21 @@ import { cn } from "@/lib/utils";
  * Grey shapes of what's loading, so a slow load (the API or the database
  * waking up) looks like loading instead of an empty, broken page. They fade
  * in only after a moment, so a quick load never flickers, and screen readers
- * hear "Loading your check-ins".
+ * hear what's loading.
  */
-export function LoadingOutline({ className, children }: { className?: string; children: React.ReactNode }) {
+export function LoadingOutline({
+  label = "Loading your check-ins",
+  className,
+  children,
+}: {
+  /** What screen readers hear */
+  label?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div role="status" className={cn("loading-appear", className)}>
-      <span className="sr-only">Loading your check-ins</span>
+      <span className="sr-only">{label}</span>
       {children}
     </div>
   );
