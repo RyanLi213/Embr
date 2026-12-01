@@ -5,6 +5,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { countByMonth, type Month, monthKey } from "./calendar";
 import { type Problem, problemOf } from "./problems";
 import { checkInsKey, monthQuery, yearQuery } from "./query-client";
+import { reloadPage } from "./reload-page";
+import { useStartProblem } from "./start-watch";
 import {
   type CheckIns,
   loadCheckIns,
@@ -29,6 +31,7 @@ const LOADING = { status: "loading" } as const;
  */
 export function useCheckIns(months: readonly Month[]): CheckInsState {
   const account = useAccount();
+  const startProblem = useStartProblem();
   const browser = useBrowserCheckIns();
   const auth = useAuth();
   const signedIn = account.status === "signed-in";
@@ -39,7 +42,9 @@ export function useCheckIns(months: readonly Month[]): CheckInsState {
     queries: months.map((month) => ({ ...monthQuery(auth, month), enabled: signedIn })),
   });
 
-  if (account.status === "loading") return LOADING;
+  if (account.status === "loading") {
+    return startProblem ? { status: "failed", problem: startProblem, retry: reloadPage } : LOADING;
+  }
   if (!signedIn) return browser === null ? LOADING : { status: "ready", checkIns: browser };
 
   // Only when there's nothing to show: if reloading a month fails, what was

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckIn } from "@/lib/check-in";
 import { loadCheckIns, saveCheckIn } from "@/lib/store-load-check-in";
-import { signInAs } from "@/test/clerk";
+import { START_LIMIT_SECONDS } from "@/lib/start-watch";
+import { clerkStillLoading, signInAs } from "@/test/clerk";
 import { renderInApp, renderOnServer } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
@@ -531,6 +532,20 @@ describe("CheckInScreen", () => {
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your check-ins");
     });
+  });
+
+  it("shows grey shapes, then says so, when Clerk never starts", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    clerkStillLoading();
+    renderInApp(<CheckInScreen />);
+    expect(screen.getByText("Loading your check-ins")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    act(() => vi.advanceTimersByTime(START_LIMIT_SECONDS * 1000));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t start Embr");
+    expect(screen.getByRole("button", { name: /Try again/ })).toBeInTheDocument();
+    expect(screen.queryByText("Loading your check-ins")).not.toBeInTheDocument();
   });
 
   it("shows the card's shape while waiting for the browser, and says it's loading", () => {

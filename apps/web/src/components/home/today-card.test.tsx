@@ -1,10 +1,11 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CheckIn } from "@/lib/check-in";
 import { saveCheckIn } from "@/lib/store-load-check-in";
-import { signInAs } from "@/test/clerk";
+import { START_LIMIT_SECONDS } from "@/lib/start-watch";
+import { clerkStillLoading, signInAs } from "@/test/clerk";
 import { renderInApp, renderOnServer } from "@/test/render";
 import { API_URL, apiCheckIn, server } from "@/test/server";
 
@@ -55,6 +56,17 @@ describe("TodayCard", () => {
       "href",
       "/check-in",
     );
+  });
+
+  it("says so when Clerk never starts", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    clerkStillLoading();
+    renderInApp(<TodayCard />);
+
+    act(() => vi.advanceTimersByTime(START_LIMIT_SECONDS * 1000));
+
+    expect(screen.getByRole("heading", { name: "Couldn’t start Embr" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Try again/ })).toBeInTheDocument();
   });
 
   it("stays hidden on the server until the browser's check-ins are known, showing grey shapes instead", () => {
