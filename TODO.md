@@ -23,20 +23,13 @@ Active tasks only. Finished tasks move to `DONE.md`.
 Web app only (`apps/web`). Each branch is merged into `main` through a pull
 request once CI passes.
 
-- [ ] Check-ins across midnight, `fix/midnight-check-ins` (found 2026-11-29,
-  built 2026-11-30; waiting for review and its pull request): the check-in
-  page keeps its day from the first answer until it's saved, so at midnight
-  answers are never lost (for 7 days ago, or on the last night of the month)
-  or saved to the wrong day. A half-done check-in for an earlier day says
-  which day it's for, with "Start today's check-in instead". Also: a failed
-  reload in the background keeps what's on screen, and the calendar forgets a
-  day tapped in the old month when the month changes by itself.
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
-- [ ] Ryan writes a unit test for `Page` in
-  `apps/web/src/components/shell/page.tsx` himself (from `notes.md`,
-  2026-11-22): the last uncovered line in the web app, a good first test to
-  write
+- [ ] Ryan writes the unit tests for `apps/web/src/lib/move-later.ts` himself,
+  `test/move-later`: it remembers "Not now" for a sign-in, and doesn't crash
+  when the browser blocks storage (replaces the `Page` test from `notes.md`,
+  2026-11-22: `Page` only sets a page's width and spacing, and the browser
+  tests already open every page that uses it)
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
