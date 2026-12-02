@@ -136,10 +136,11 @@ function NoCheckIn({ date, today }: { date: string; today: string }) {
       {missed && (
         <Link
           href={`/check-in?date=${date}`}
-          // A long day name may need two lines on a phone
+          // Short enough for one line in the narrowest card (the day is named
+          // above it), but very large text can still take two
           className={buttonVariants({ size: "xl", className: "mt-5 h-auto min-h-14 py-3 whitespace-normal" })}
         >
-          Check in for {dayLabel(date)} <ArrowRight aria-hidden />
+          Check in for this day
         </Link>
       )}
     </div>

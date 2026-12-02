@@ -25,16 +25,12 @@ request once CI passes.
 
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
-- [ ] Ryan writes the unit tests for `apps/web/src/lib/move-later.ts` himself,
-  `test/move-later`: it remembers "Not now" for a sign-in, and doesn't crash
-  when the browser blocks storage (replaces the `Page` test from `notes.md`,
-  2026-11-22: `Page` only sets a page's width and spacing, and the browser
-  tests already open every page that uses it)
-- [ ] Say so when Embr can't start (found 2026-12-01, same branch): every screen
-  waits for Clerk, so if Clerk never starts (Clerk down, blocked by a network,
-  or a browser that blocks storage) people saw loading shapes forever. Now,
-  after 8 seconds: "This browser is blocking storage", or "Couldn't start
-  Embr", with Try again
+- [ ] Fix the calendar's "Check in for Thursday, November 26" button
+  (found 2026-12-01, `fix/day-button`): on a computer it ran out of the card,
+  a different amount each day. Now "Check in for this day", on one line. Also
+  fixes every link styled as a button: clashing styles left them thin and
+  small, outline ones lost their border, and the day button couldn't wrap
+  onto two lines
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.

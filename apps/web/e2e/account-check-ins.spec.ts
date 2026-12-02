@@ -215,7 +215,7 @@ test("a missed day is checked in from the calendar, then deleted and put back wi
   const square = page.getByRole("button", { name: new RegExp(`^${label(yesterday)}:`) });
   await square.click();
   await expect(page.getByText("Missed this day? You can still check in for any of the last 7 days.")).toBeVisible();
-  await page.getByRole("link", { name: `Check in for ${label(yesterday)}` }).click();
+  await page.getByRole("link", { name: "Check in for this day" }).click();
 
   await expect(page.getByText(`Checking in for ${label(yesterday)}`)).toBeVisible();
   await checkIn(page, "Noticeable");

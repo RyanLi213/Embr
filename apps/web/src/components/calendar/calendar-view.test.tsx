@@ -142,7 +142,7 @@ describe("CalendarView", () => {
     expect(details()).toHaveTextContent(
       "Missed this day? You can still check in for any of the last 7 days.",
     );
-    expect(screen.getByRole("link", { name: /Check in for Sunday, November 15/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Check in for this day" })).toHaveAttribute(
       "href",
       "/check-in?date=2026-11-15",
     );
