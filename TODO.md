@@ -29,7 +29,8 @@ request once CI passes.
   (found 2026-12-01, `fix/day-button`): on a computer it ran out of the card,
   a different amount each day. Now "Check in for this day", on one line. Also
   fixes every link styled as a button: clashing styles left them thin and
-  small, outline ones lost their border, and long words couldn't wrap
+  small, outline ones lost their border, and the day button couldn't wrap
+  onto two lines
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
