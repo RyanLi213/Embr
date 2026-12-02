@@ -90,6 +90,26 @@ test("on a phone, tapping a day brings its details into view", async ({ page }) 
   await expect(details).toBeInViewport();
 });
 
+test("a missed day's check-in button fits inside its card, even on the narrowest one", async ({ page }) => {
+  // At this width the card beside the calendar is at its narrowest
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/calendar");
+
+  await page.getByRole("button", { name: /^Wednesday, November 18:/ }).click();
+  const card = page.getByRole("region", { name: "No check-in" });
+  const button = card.getByRole("link", { name: "Check in for this day" });
+  await expect(button).toHaveAttribute("href", "/check-in?date=2026-11-18");
+
+  const outside = (await card.boundingBox())!;
+  const inside = (await button.boundingBox())!;
+  expect(inside.x).toBeGreaterThanOrEqual(outside.x);
+  expect(inside.x + inside.width).toBeLessThanOrEqual(outside.x + outside.width);
+  // On one line, with the words fitting inside. Fonts differ between systems,
+  // so it checks the words fit rather than an exact width.
+  expect(inside.height).toBe(56);
+  expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
 test("a guest jumps months back with the month picker, and comes back to that month", async ({ page }) => {
   await page.goto("/calendar");
 
