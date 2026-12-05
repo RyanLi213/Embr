@@ -16,14 +16,17 @@ async function expectAccessible(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-test.beforeEach(async ({ context, page, baseURL }) => {
-  await context.addCookies([{ name: "embr-welcomed", value: "yes", url: baseURL! }]);
+test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
 test("a person signs in, is saved by our API, sees their account, and signs out", async ({
+  context,
   page,
+  baseURL,
 }) => {
+  // This browser has been welcomed before, so home opens straight away
+  await context.addCookies([{ name: "embr-welcomed", value: "yes", url: baseURL! }]);
   await page.goto("/");
   const sidebar = page.getByRole("complementary");
   await expect(sidebar.getByText("Guest")).toBeVisible();
@@ -52,4 +55,28 @@ test("a person signs in, is saved by our API, sees their account, and signs out"
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(sidebar.getByText("Guest")).toBeVisible();
+});
+
+test("signing in from the welcome page opens home, in a browser never welcomed", async ({
+  page,
+}) => {
+  // A brand-new visitor (no cookies) opening the app lands on the welcome page
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/welcome$/);
+
+  // They sign in instead of starting a check-in. Clerk then opens home
+  // (signInFallbackRedirectUrl in the root layout), with no welcome cookie
+  await clerk.signIn({ page, emailAddress: TEST_EMAIL });
+  await page.goto("/");
+
+  // Home opens, signed in, instead of the welcome page again
+  expect(new URL(page.url()).pathname).toBe("/");
+  const sidebar = page.getByRole("complementary");
+  await expect(sidebar.getByText(TEST_NAME)).toBeVisible();
+
+  // The skip lasts only while signed in: signed out, this browser is still
+  // new, so opening the app shows the welcome page again
+  await sidebar.getByRole("link", { name: "Profile", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
 });
