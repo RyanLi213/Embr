@@ -2,6 +2,7 @@
 
 Finished tasks, newest first.
 
+- 2026-12-05: The sign-in bounce, `fix/sign-in-bounce` (signing in or signing up from the welcome page sent people straight back to it, because only "Check in now" sets the `embr-welcomed` cookie; the welcome check now skips anyone signed in; a new end-to-end test starts in a brand-new browser, which the old sign-in test never did, since it set the cookie first; 585 tests)
 - 2026-12-05: Turned off Clerk's breached-password check, at sign-up and sign-in (Ryan's password was refused for being in a data breach and the form only said so after Continue); any password of 8 or more characters now works
 - 2026-12-05: Deleted the old website copy, `chore/remove-old-website`, merged in PR #16 (`apps/web/website` removed: nothing used it, the live site stays on the teammate's `embr-coral`, and `git checkout 6905022 -- apps/web/website` brings it back from Git history)
 - 2026-12-02: The calendar's missed-day button, `fix/day-button`, merged in PR #15 ("Check in for Thursday, November 26" ran out of the card on a computer, a different amount each day; it now says "Check in for this day", centered on one line, since the day is named above it; every link styled as a button now goes through the same style clean-up as real buttons, so their text is bold 16px instead of thin 14px, outline ones like "Change answers" have their border back, and the day button can wrap for very large text; 583 tests)
