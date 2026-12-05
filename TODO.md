@@ -25,6 +25,12 @@ request once CI passes.
 
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
+- [ ] Fix the sign-in bounce (found 2026-12-04, live since PR #5): signing in
+  or signing up from `/welcome` sends people back to `/welcome`. Clerk sends
+  them to `/` after signing in, and the welcome check in
+  `apps/web/src/proxy.ts` sends anyone without the `embr-welcomed` cookie to
+  `/welcome`; only "Check in now" sets that cookie. Fix: the welcome check
+  skips signed-in people, with a test. Its own small branch from `main`.
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
