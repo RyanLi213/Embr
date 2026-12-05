@@ -79,7 +79,7 @@ Early development.
 
 ```
 apps/
-  web/        Next.js web app (the product); website/ inside it is the public website
+  web/        Next.js web app (the product)
   api/        FastAPI backend
 packages/     shared code (the typed API client)
 infra/        Terraform: the API's Google Cloud setup
@@ -106,9 +106,6 @@ pnpm --filter @embr/web dev
 
 # Run the API at http://localhost:8000 (interactive docs at /docs)
 pnpm --filter @embr/api dev
-
-# Run the public website at http://localhost:4173
-python -m http.server 4173 --directory apps/web/website
 
 # Check everything CI checks (needs Docker running). Here the end-to-end
 # tests use the dev server; CI tests a production build, like this:

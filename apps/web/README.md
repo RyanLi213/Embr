@@ -25,7 +25,6 @@ src/
   lib/          logic with no screens: check-in rules, dates, talking to the API
   test/         test helpers: a fake Clerk, a fake API (MSW) and render helpers
 e2e/            end-to-end tests (Playwright)
-website/        the public marketing website, a separate static site
 ```
 
 Two files decide where check-ins come from and go to:
