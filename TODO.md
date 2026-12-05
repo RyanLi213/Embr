@@ -31,6 +31,13 @@ request once CI passes.
   `apps/web/src/proxy.ts` sends anyone without the `embr-welcomed` cookie to
   `/welcome`; only "Check in now" sets that cookie. Fix: the welcome check
   skips signed-in people, with a test. Its own small branch from `main`.
+- [ ] Password help on sign-up (asked 2026-12-05): Ryan's password was refused
+  and he couldn't tell why. Show the rules under the password field, tick each
+  one as it's met, and say plainly why a password was refused. Clerk's rules
+  now (checked 2026-12-05): at least 8 characters (Clerk's lowest) and not a
+  password found in a data breach; no uppercase, number or special-character
+  rule. Clerk checks for breaches when the form is sent, so that rule can't be
+  ticked while typing. First see what Clerk's own form already shows.
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
