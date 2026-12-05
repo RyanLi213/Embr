@@ -25,12 +25,9 @@ request once CI passes.
 
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
-- [ ] Fix the calendar's "Check in for Thursday, November 26" button
-  (found 2026-12-01, `fix/day-button`): on a computer it ran out of the card,
-  a different amount each day. Now "Check in for this day", on one line. Also
-  fixes every link styled as a button: clashing styles left them thin and
-  small, outline ones lost their border, and the day button couldn't wrap
-  onto two lines
+- [ ] Delete the old website copy, `apps/web/website` (decided 2026-12-04,
+  `chore/remove-old-website`): nothing uses it, the live site stays on the
+  teammate's `embr-coral`, and Git history keeps a copy
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.

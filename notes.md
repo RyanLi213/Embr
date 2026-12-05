@@ -2,6 +2,40 @@
 
 Ryan's thoughts and decisions, newest first.
 
+## 2026-12-02: The missed-day button and link buttons (decided)
+
+- **The missed-day button says "Check in for this day"**, on one line,
+  centered. With the full date it needs 358 to 381px, but the card beside the
+  calendar is only 226 to 308px wide, so it ran out of the card. The day is
+  already named above it.
+- **Links styled as buttons use the same style clean-up as real buttons**, so
+  clashing styles can't leave them thin or without a border.
+- **Slow local test runs:** when `pnpm check` fails on my computer but CI
+  passes, run the same tests on `main` before blaming the change. On
+  2026-12-01 `main` failed just as often on my laggy computer, and GitHub
+  passed everything on the first try.
+
+## 2026-12-01: When Embr can't start (decided)
+
+- Every screen waits for Clerk. If it hasn't started after 8 seconds, it says
+  why: "This browser is blocking storage", or "Couldn't start Embr" (our
+  sign-in service may be down), with Try again. Grey shapes until then, and
+  the message goes away if Clerk starts late.
+- **Blocking all cookies** sends the browser in a loop, because of Clerk's
+  development keys. That's the person's browser settings, so `proxy.ts` stays
+  as it is. Only revisit it if it matters for launch.
+
+## 2026-11-30: Check-ins across midnight (decided)
+
+- A check-in keeps its day from the first answer until it's saved, so answers
+  are never lost at midnight or saved to the wrong day. Before the first
+  answer, it follows the clock.
+- A half-done check-in for an earlier day says which day it's for, with a
+  "Start today's check-in instead" button.
+- Half-done check-ins aren't saved anywhere: leaving the page keeps them, but
+  reloading or closing loses them. Saving them in the browser came up, but
+  isn't decided.
+
 ## 2026-11-29: Errors, health checks and deploy order (decided)
 
 Came from the sync-check-ins merge: the website went live about 5 minutes
@@ -108,7 +142,7 @@ What data it would use:
 
 | Source | What it gives | How we'd get it | When |
 | --- | --- | --- | --- |
-| Embr check-ins | Pain, stiffness, energy, mood, overall, flare yes/no. What the model predicts; yesterday's answers are also inputs | Already built | Once `sync-check-ins` is done |
+| Embr check-ins | Pain, stiffness, energy, mood, overall, flare yes/no. What the model predicts; yesterday's answers are also inputs | Already built | Now (saved to accounts since PR #7) |
 | Weather | Humidity, air pressure (and how fast it's changing), temperature, wind, rain; also tomorrow's forecast | Free weather data matched to the person's city and the date (Environment Canada, NOAA for the US) | Any time after sync |
 | Profile (asked once) | RA or OA, age range, years since diagnosis, medications | A short sign-up survey (already planned for personalization) | With the survey |
 | Phone or watch | Sleep, steps, heart rate | Apple Health and Google Health Connect, with permission | Later, in the mobile app |
@@ -157,10 +191,6 @@ needs to run online too. Then Vercel is told the API's address.
   stored (for example in Canada) is a Milestone 3 privacy question.
 - **Postgres 18** everywhere: Neon's default, so the laptop and CI moved to 18
   to match. Running migrations twice is safe: Alembic only runs newer ones.
-- **Accounts:** an AWS Builder ID is not an AWS account. The AWS account is on
-  the Free plan ($100 credits, ends 2027-05-23). AWS asked for ID and a card
-  statement to verify the new account (sent 2026-11-23). Only upload documents
-  through the AWS console itself, never through a link in an email.
 
 ## 2026-11-23: The API's routes: /v1/health and /v1/me
 
@@ -344,13 +374,6 @@ at once and measuring how fast it stays.
 
 Give people a nice screen the first time they visit Embr. Use the welcome page
 we already have (`/welcome`) and work on making it nicer.
-
-## 2026-11-22: Write a test for the Page helper (to do, in TODO.md)
-
-Write a unit test for `Page` in `apps/web/src/components/shell/page.tsx`, the
-last uncovered line in the web app's coverage. It's uncovered because only the
-home page uses it, and coverage skips pages; no unit test renders it directly.
-Good first test to write myself.
 
 ## 2026-11-22: Check-in time of day (decided: built around the evening)
 
