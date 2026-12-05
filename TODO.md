@@ -25,19 +25,13 @@ request once CI passes.
 
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
-- [ ] Fix the sign-in bounce (found 2026-12-04, live since PR #5): signing in
-  or signing up from `/welcome` sends people back to `/welcome`. Clerk sends
-  them to `/` after signing in, and the welcome check in
-  `apps/web/src/proxy.ts` sends anyone without the `embr-welcomed` cookie to
-  `/welcome`; only "Check in now" sets that cookie. Fix: the welcome check
-  skips signed-in people, with a test. Its own small branch from `main`.
 - [ ] Password help on sign-up (asked 2026-12-05): Ryan's password was refused
-  and he couldn't tell why. Show the rules under the password field, tick each
-  one as it's met, and say plainly why a password was refused. Clerk's rules
-  now (checked 2026-12-05): at least 8 characters (Clerk's lowest) and not a
-  password found in a data breach; no uppercase, number or special-character
-  rule. Clerk checks for breaches when the form is sent, so that rule can't be
-  ticked while typing. First see what Clerk's own form already shows.
+  (found in a data breach) and he couldn't tell why until he pressed Continue.
+  Show the rules under the password field, tick each one as it's met, and say
+  plainly why a password was refused. Clerk's only rule now: at least 8
+  characters (Clerk's lowest); no uppercase, number or special-character rule,
+  and the breach check is off (2026-12-05). First see what Clerk's own form
+  already shows.
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
