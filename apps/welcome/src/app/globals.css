@@ -1,0 +1,1210 @@
+@import "tailwindcss";
+
+/*
+ * Embr's colours: the same values as the web app (apps/web/src/app/globals.css).
+ * Lighter or darker shades of them are fine; new colours are not
+ * (docs/design.md). "static" keeps every one in the page even when Tailwind
+ * can't see it used: the components build names like --color-day-good in code.
+ */
+@theme static {
+  --color-cream: #fff8ef;
+  --color-sand: #fff0de;
+  --color-paper: #fffdf9;
+  --color-line: #eadfce;
+  --color-navy: #1d2a4a;
+  --color-navy-soft: #4b587a;
+  --color-ember: #ff3d1f;
+  --color-ember-deep: #c93010;
+  --color-ember-tint: #ffe7dd;
+  --color-link: #0058db;
+  --color-day-good: #5caf78;
+  --color-day-okay: #e6a52b;
+  --color-day-hard: #e55b70;
+  --color-day-flare: #9552a4;
+
+  /* Warm, layered shadows: raised (cards) and floating (the phone, popups) */
+  --shadow-raised: 0 1px 2px rgb(65 44 26 / 0.06), 0 10px 30px rgb(65 44 26 / 0.08);
+  --shadow-floating:
+    0 2px 6px rgb(65 44 26 / 0.08), 0 24px 50px rgb(65 44 26 / 0.12),
+    0 60px 120px rgb(65 44 26 / 0.12);
+
+  /* A long, soft stop, and a spring that overshoots a little */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.18, 1.3, 0.38, 1);
+}
+
+@theme inline {
+  --font-heading: var(--font-caprasimo), Georgia, serif;
+  --font-body: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Motion rules (docs/design.md): only movement and fading (transform and
+ * opacity) are animated. Effects that look like blur or colour changes fade
+ * between still layers instead. Scroll scenes only move once the page's
+ * script has set html[data-motion="ready"], which it never does when the
+ * device asks for reduced motion.
+ */
+
+@layer base {
+  html {
+    background: var(--color-cream);
+  }
+
+  body {
+    min-width: 320px;
+    font-family: var(--font-body);
+    font-size: 1.125rem;
+    line-height: 1.7;
+    color: var(--color-navy);
+    background:
+      radial-gradient(56rem 40rem at 92% -6%, rgb(255 61 31 / 0.1), transparent 62%),
+      radial-gradient(48rem 34rem at -12% 22%, rgb(230 165 43 / 0.09), transparent 60%),
+      radial-gradient(64rem 44rem at 50% 102%, rgb(201 48 16 / 0.07), transparent 62%),
+      var(--color-cream);
+  }
+
+  /* Fine grain over the whole page, for depth. A still image: it never moves. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.16 0 0 0 0 0.09 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    opacity: 0.09;
+  }
+
+  ::selection {
+    background: var(--color-ember-tint);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-link);
+    outline-offset: 4px;
+    border-radius: 0.5rem;
+  }
+}
+
+@layer components {
+  .container-x {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: 1.5rem;
+
+    @media (width >= 48rem) {
+      padding-inline: 2.5rem;
+    }
+  }
+
+  .section-title {
+    font-family: var(--font-heading);
+    font-weight: 400;
+    font-size: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .lead {
+    font-size: 1.125rem;
+    line-height: 1.7;
+    color: var(--color-navy-soft);
+
+    @media (width >= 48rem) {
+      font-size: 1.25rem;
+    }
+  }
+
+  .dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--day);
+  }
+
+  /* ---------- Header, logo and the button ---------- */
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid rgb(234 223 206 / 0.6);
+    background: rgb(255 248 239 / 0.8);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: 3rem;
+    border-radius: 0.6rem;
+    font-size: 1.75rem;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    color: var(--color-navy);
+  }
+
+  .logo-flame {
+    display: grid;
+    place-items: center;
+    width: 2.3rem;
+    height: 2.6rem;
+    border-radius: 60% 40% 55% 45% / 65% 48% 52% 35%;
+    background: var(--color-ember);
+    font-size: 1.25rem;
+    color: #fff;
+    transform: rotate(-4deg);
+    transition: transform 0.45s var(--ease-spring);
+  }
+
+  .logo:hover .logo-flame {
+    transform: rotate(6deg) scale(1.06);
+  }
+
+  .logo:active .logo-flame {
+    transform: rotate(0deg) scale(0.95);
+    transition-duration: 0.1s;
+  }
+
+  .button {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.75rem;
+    padding-inline: 2.1rem;
+    border-radius: 999px;
+    background: var(--color-ember-deep);
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #fff;
+    box-shadow:
+      0 1px 2px rgb(120 30 10 / 0.2),
+      0 8px 20px rgb(201 48 16 / 0.2);
+    transition: transform 0.4s var(--ease-spring);
+  }
+
+  /* On hover: a warm glow fades in across the top, and a deeper shadow below */
+  .button::before,
+  .button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .button::before {
+    z-index: -1;
+    background: radial-gradient(120% 150% at 50% -30%, rgb(255 61 31 / 0.95), transparent 62%);
+  }
+
+  .button::after {
+    z-index: -2;
+    box-shadow:
+      0 16px 36px rgb(201 48 16 / 0.34),
+      0 4px 10px rgb(120 30 10 / 0.18);
+  }
+
+  .button:hover {
+    transform: translateY(-2px);
+  }
+
+  .button:hover::before,
+  .button:hover::after {
+    opacity: 1;
+  }
+
+  .button:active {
+    transform: translateY(0) scale(0.97);
+    transition-duration: 0.1s;
+  }
+
+  .button:focus-visible {
+    border-radius: 999px;
+  }
+
+  .button-label {
+    position: relative;
+  }
+
+  .button-small {
+    min-height: 2.75rem;
+    padding-inline: 1.25rem;
+    font-size: 1rem;
+  }
+
+  /* ---------- The opening ---------- */
+
+  .hero-title {
+    max-width: 12em;
+    font-family: var(--font-heading);
+    font-weight: 400;
+    font-size: clamp(2.75rem, 1.5rem + 4.6vw, 5.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+  }
+
+  .type-letter {
+    position: relative;
+  }
+
+  /* The cursor at the end of the typing; it blinks three times, then goes */
+  .type-caret {
+    display: inline-block;
+    width: 0.07em;
+    height: 0.78em;
+    margin-left: 0.05em;
+    vertical-align: -0.04em;
+    border-radius: 1px;
+    background: var(--color-ember);
+    opacity: 0;
+  }
+
+  /*
+   * The rotating line: each phrase has a sharp copy and a still, blurred
+   * copy. The blurred one shows only while the phrase is moving, which
+   * looks like motion blur without animating the blur itself.
+   */
+  .phrases {
+    display: grid;
+    margin-top: 0.04em;
+    color: var(--color-ember-deep);
+  }
+
+  .phrase {
+    position: relative;
+    grid-area: 1 / 1;
+  }
+
+  .phrase-sharp {
+    display: block;
+    opacity: 0;
+  }
+
+  .phrase:first-child .phrase-sharp {
+    opacity: 1;
+  }
+
+  .phrase-blur {
+    position: absolute;
+    inset: 0;
+    filter: blur(0.06em);
+    opacity: 0;
+  }
+
+  .hero-glow-ignite {
+    position: absolute;
+    z-index: -1;
+    top: -22%;
+    right: -18%;
+    width: min(64rem, 110vw);
+    aspect-ratio: 1;
+    pointer-events: none;
+  }
+
+  .hero-glow {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgb(255 61 31 / 0.26),
+      rgb(255 61 31 / 0.1) 45%,
+      rgb(230 165 43 / 0.06) 65%,
+      transparent
+    );
+  }
+
+  /* ---------- Scroll scenes ---------- */
+
+  .scene-stage {
+    display: flex;
+    align-items: center;
+    padding-block: clamp(5rem, 12vh, 8rem);
+  }
+
+  /* ---------- The pinned phone ---------- */
+
+  .step-index {
+    display: none;
+    gap: 0.4rem;
+  }
+
+  .step-index-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-weight: 700;
+    color: var(--color-navy-soft);
+  }
+
+  .step-index-dot {
+    position: relative;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--color-line);
+  }
+
+  .step-index-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--color-ember);
+    opacity: 0;
+    transform: scale(0.3);
+    transition:
+      opacity 0.3s ease,
+      transform 0.5s var(--ease-spring);
+  }
+
+  .phone {
+    position: relative;
+    height: min(31rem, 52svh);
+    aspect-ratio: 9 / 18.6;
+    padding: 2.4%;
+    border-radius: 13.5% / 6.6%;
+    background: linear-gradient(160deg, #2c3c62, var(--color-navy) 42%, #131c34);
+    box-shadow:
+      var(--shadow-floating),
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.08);
+
+    @media (width >= 48rem) {
+      height: min(40rem, 72svh);
+    }
+  }
+
+  .phone-screen {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 11.5% / 5.6%;
+    background: var(--color-paper);
+    container-type: size;
+  }
+
+  .phone-island {
+    position: absolute;
+    top: 2.2cqh;
+    left: 50%;
+    width: 30cqw;
+    height: 4cqh;
+    border-radius: 999px;
+    background: var(--color-navy);
+    transform: translateX(-50%);
+  }
+
+  .phone-header {
+    position: absolute;
+    top: 8.5cqh;
+    inset-inline: 7cqw;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 2.3cqh;
+    font-weight: 800;
+    color: var(--color-navy-soft);
+  }
+
+  .phone-day {
+    color: var(--color-navy);
+  }
+
+  .phone-progress {
+    position: absolute;
+    top: 13cqh;
+    inset-inline: 7cqw;
+    height: 0.7cqh;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-sand);
+  }
+
+  .phone-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-ember);
+    transform: scaleX(var(--p, 1));
+    transform-origin: left;
+  }
+
+  .phone-steps {
+    position: absolute;
+    top: 17.5cqh;
+    bottom: 4cqh;
+    inset-inline: 7cqw;
+  }
+
+  .phone-step {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+  }
+
+  /* Without motion, the phone shows the finished check-in */
+  .phone-step:last-child {
+    opacity: 1;
+  }
+
+  .phone-question {
+    font-family: var(--font-heading);
+    font-size: 4.1cqh;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--color-navy);
+  }
+
+  .phone-help {
+    margin-top: 1.4cqh;
+    font-size: 2.2cqh;
+    line-height: 1.4;
+    color: var(--color-navy-soft);
+  }
+
+  .phone-answers {
+    display: grid;
+    gap: 1.3cqh;
+    margin-top: 3cqh;
+  }
+
+  .answer {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 6.6cqh;
+    padding-inline: 5cqw;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 2.3cqh;
+    font-weight: 700;
+    color: var(--color-navy);
+    transition: transform 0.5s var(--ease-spring);
+  }
+
+  .answer-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--color-ember-tint);
+    box-shadow: inset 0 0 0 2px var(--color-ember-deep);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+
+  .answer-check {
+    position: relative;
+    margin-left: auto;
+    font-size: 2.3cqh;
+    color: var(--color-ember-deep);
+    opacity: 0;
+    transform: scale(0.3);
+    transition:
+      opacity 0.3s ease,
+      transform 0.5s var(--ease-spring);
+  }
+
+  [data-picked] .answer-picked {
+    transform: scale(1.03);
+  }
+
+  [data-picked] .answer-picked :is(.answer-fill, .answer-check) {
+    opacity: 1;
+  }
+
+  [data-picked] .answer-picked .answer-check {
+    transform: none;
+  }
+
+  .phone-note {
+    min-height: 22cqh;
+    margin-top: 3cqh;
+    padding: 2.6cqh 5cqw;
+    border: 1px solid var(--color-line);
+    border-radius: 3cqh;
+    background: #fff;
+    font-size: 2.5cqh;
+    line-height: 1.5;
+  }
+
+  .saved-swatch {
+    width: 16cqh;
+    height: 16cqh;
+    margin-top: 4cqh;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f4c870, var(--color-day-okay) 62%);
+    box-shadow: 0 1.5cqh 4cqh rgb(230 165 43 / 0.35);
+  }
+
+  .saved-colour {
+    margin-top: 2.6cqh;
+    font-family: var(--font-heading);
+    font-size: 3.6cqh;
+    line-height: 1.1;
+  }
+
+  .saved-summary,
+  .saved-note {
+    margin-top: 1.2cqh;
+    font-size: 2.3cqh;
+    line-height: 1.45;
+    color: var(--color-navy-soft);
+  }
+
+  .saved-note {
+    margin-top: 2cqh;
+  }
+
+  /* ---------- The sliding band ---------- */
+
+  .band {
+    overflow: hidden;
+    padding-block: clamp(2.5rem, 7vh, 4rem);
+    border-block: 1px solid var(--color-line);
+    background: rgb(255 240 222 / 0.55);
+  }
+
+  .band-track {
+    display: flex;
+    width: max-content;
+  }
+
+  .band-half {
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  .band-item {
+    display: inline-flex;
+    align-items: center;
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+    padding-right: clamp(1.5rem, 3vw, 2.5rem);
+    white-space: nowrap;
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 1.2rem + 3vw, 3.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+
+  .band-flame {
+    width: 0.45em;
+    height: 0.55em;
+    border-radius: 60% 40% 55% 45% / 65% 48% 52% 35%;
+    background: var(--color-ember);
+    transform: rotate(-6deg);
+  }
+
+  /* ---------- Pinned rows and the month ---------- */
+
+  .row-stack {
+    display: grid;
+    gap: 4rem;
+  }
+
+  .month-visual {
+    position: relative;
+  }
+
+  .month-card {
+    position: relative;
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    border-radius: 1.75rem;
+    background: #fff;
+    box-shadow: var(--shadow-raised);
+    transition: transform 0.8s var(--ease-soft);
+  }
+
+  .month-name {
+    font-family: var(--font-heading);
+    font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.25rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .month-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--color-navy-soft);
+  }
+
+  .month-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .month-weekdays,
+  .month-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(0.35rem, 0.8vw, 0.6rem);
+    margin-top: 0.6rem;
+  }
+
+  .month-weekdays {
+    margin-top: 1.5rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+    color: var(--color-navy-soft);
+  }
+
+  .day {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 28%;
+    background: var(--color-sand);
+    transition: opacity 0.5s ease;
+  }
+
+  .day-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--day);
+  }
+
+  .stretch-ring {
+    position: absolute;
+    inset: -6px;
+    border: 2.5px solid var(--color-navy);
+    border-radius: 1.1rem;
+    opacity: 0;
+    transform: scale(1.04);
+    pointer-events: none;
+    transition:
+      opacity 0.4s ease,
+      transform 0.6s var(--ease-spring);
+  }
+
+  .stretch-note {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 14px);
+    right: 0;
+    left: 0;
+    padding: 0.8rem 1rem;
+    border-radius: 1rem;
+    background: var(--color-navy);
+    box-shadow: var(--shadow-raised);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.45;
+    color: #fff;
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    transition:
+      opacity 0.4s ease,
+      transform 0.6s var(--ease-soft);
+  }
+
+  .glance-card {
+    position: relative;
+    margin-top: 1.25rem;
+    padding: 1.25rem 1.5rem;
+    border-radius: 1.5rem;
+    background: var(--color-navy);
+    box-shadow: var(--shadow-floating);
+    color: #fff;
+  }
+
+  .glance-title {
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+
+  .glance-list {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 0.9rem;
+    font-weight: 700;
+  }
+
+  .glance-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .glance-count {
+    margin-left: auto;
+    color: rgb(255 255 255 / 0.75);
+  }
+
+  /* ---------- The week of cards ---------- */
+
+  .week-stage {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: clamp(2rem, 6vh, 3.5rem);
+  }
+
+  .week-track {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    padding-inline: max(1.5rem, calc((100vw - 76rem) / 2 + 2.5rem));
+  }
+
+  .week-card {
+    flex-shrink: 0;
+    width: min(19rem, 78vw);
+    padding: 1rem 1rem 1.5rem;
+    border-radius: 1.75rem;
+    background: #fff;
+    box-shadow: var(--shadow-raised);
+    transform: rotate(var(--tilt));
+  }
+
+  .week-swatch {
+    height: clamp(8rem, 22vh, 12rem);
+    border-radius: 1.25rem;
+    background:
+      radial-gradient(120% 90% at 30% 20%, rgb(255 255 255 / 0.35), transparent 55%),
+      var(--day);
+  }
+
+  .week-day {
+    margin-top: 1.25rem;
+    padding-inline: 0.5rem;
+    font-family: var(--font-heading);
+    font-size: 1.9rem;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  .week-colour {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding-inline: 0.5rem;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--color-navy-soft);
+  }
+
+  .week-note {
+    margin-top: 0.75rem;
+    padding-inline: 0.5rem;
+    font-size: 1.05rem;
+    line-height: 1.55;
+  }
+
+  /* ---------- The bigger picture and the closing ---------- */
+
+  .coming-title {
+    font-family: var(--font-heading);
+    font-size: clamp(1.9rem, 1.3rem + 2vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .closing-title {
+    font-family: var(--font-heading);
+    font-size: clamp(3rem, 1.6rem + 6vw, 7rem);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+  }
+
+  /* An oval exactly as tall as the section, so it fades out before the edges */
+  .closing-glow {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(
+      min(36rem, 65vw) 50% at 18% 50%,
+      rgb(255 61 31 / 0.15),
+      rgb(230 165 43 / 0.07) 55%,
+      transparent
+    );
+    pointer-events: none;
+  }
+}
+
+/* ---------- Motion that runs by itself (CSS only) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-header .logo-flame {
+    animation: flame-pop 0.75s var(--ease-spring) 0.1s backwards;
+  }
+
+  .type-letter {
+    animation: appear 1ms linear var(--d) backwards;
+  }
+
+  /* The cursor travels with the typing: each letter shows it for a moment */
+  .type-letter::after {
+    content: "";
+    position: absolute;
+    top: 0.1em;
+    right: -0.05em;
+    bottom: 0.06em;
+    width: 0.07em;
+    border-radius: 1px;
+    background: var(--color-ember);
+    opacity: 0;
+    animation: caret-pass 26ms linear var(--d);
+  }
+
+  .type-caret {
+    animation: caret-blink 1s steps(1, end) var(--d) 3;
+  }
+
+  .phrase-sharp {
+    animation: phrase-sharp 12s linear calc(var(--start) + var(--k) * 3s) infinite backwards;
+  }
+
+  .phrase-blur {
+    animation: phrase-blur 12s linear calc(var(--start) + var(--k) * 3s) infinite backwards;
+  }
+
+  .rise {
+    animation: rise-in 0.9s var(--ease-soft) var(--d) backwards;
+  }
+
+  .hero-glow-ignite {
+    animation: ignite 2.2s var(--ease-soft) 0.15s backwards;
+  }
+
+  .hero-glow {
+    animation: breathe 8s ease-in-out 2.4s infinite alternate;
+  }
+
+  .band-track {
+    animation: band-slide 46s linear infinite;
+  }
+}
+
+/* ---------- Motion driven by scrolling (needs the page's script) ---------- */
+
+html[data-motion="ready"] {
+  [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.985);
+    transition:
+      opacity 0.9s var(--ease-soft),
+      transform 1s var(--ease-soft);
+  }
+
+  [data-reveal][data-in] {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* A scene is tall; its stage stays pinned while you scroll through it */
+  .scene {
+    height: var(--scene-h);
+  }
+
+  .scene-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    padding-block: 5.5rem 2rem;
+  }
+
+  /* The phone: screens slide in from the right and out to the left */
+  .step-index {
+    @media (width >= 48rem) {
+      display: grid;
+    }
+  }
+
+  .step-index-item {
+    opacity: 0.45;
+    transition: opacity 0.35s ease;
+  }
+
+  .step-index-item[data-pos="before"] {
+    opacity: 0.75;
+  }
+
+  .step-index-item[data-pos="current"] {
+    opacity: 1;
+  }
+
+  .step-index-item:is([data-pos="before"], [data-pos="current"]) .step-index-dot::after {
+    opacity: 1;
+    transform: none;
+  }
+
+  .phone-step {
+    opacity: 0;
+    transform: translate3d(32%, 0, 0);
+    transition:
+      opacity 0.45s ease,
+      transform 0.7s var(--ease-soft);
+  }
+
+  .phone-step[data-pos="before"] {
+    transform: translate3d(-32%, 0, 0);
+  }
+
+  .phone-step[data-pos="current"] {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* The note types itself as you scroll through its step */
+  .note-letter {
+    opacity: clamp(0, calc(var(--step-p, 1) * 62 - var(--i)), 1);
+  }
+
+  .saved-swatch {
+    opacity: 0;
+    transform: scale(0.4);
+    transition:
+      opacity 0.3s ease 0.15s,
+      transform 0.7s var(--ease-spring) 0.15s;
+  }
+
+  [data-pos="current"] .saved-swatch {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Pinned rows: one block of text at a time, fading into the next */
+  .row-stack > .row-copy {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+    transition:
+      opacity 0.5s ease,
+      transform 0.8s var(--ease-soft);
+  }
+
+  .row-copy[data-pos="before"] {
+    transform: translate3d(0, -28px, 0);
+  }
+
+  .row-copy[data-pos="current"] {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0.12s;
+  }
+
+  /* The month colours in, day by day, in the first row */
+  .month-scene {
+    --fill: min(calc(var(--pos, 3) * 1.35), 1);
+  }
+
+  .day-fill {
+    opacity: clamp(0, calc(var(--fill) * 34 - var(--i)), 1);
+    transform: scale(calc(0.55 + 0.45 * clamp(0, calc(var(--fill) * 34 - var(--i)), 1)));
+  }
+
+  /* Second row: the hard stretch stands out, with its note */
+  .month-scene[data-step="1"] .day:not(.day-in-stretch) {
+    opacity: 0.22;
+  }
+
+  .month-scene[data-step="1"] :is(.stretch-ring, .stretch-note) {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Third row: the month steps back and its summary slides up */
+  .glance-card {
+    position: absolute;
+    right: 0;
+    bottom: -12%;
+    width: min(18rem, 72%);
+    margin: 0;
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.96);
+    transition:
+      opacity 0.45s ease,
+      transform 0.8s var(--ease-spring);
+
+    @media (width >= 48rem) {
+      right: -5%;
+    }
+  }
+
+  .month-scene[data-step="2"] .glance-card {
+    opacity: 1;
+    transform: none;
+  }
+
+  .month-scene[data-step="2"] .month-card {
+    transform: translate3d(-3%, -6%, 0) scale(0.93);
+  }
+
+  /* The week: the cards slide sideways and float */
+  .week-track {
+    flex-wrap: nowrap;
+    width: max-content;
+    transform: translate3d(calc(var(--shift, 0) * -1px), 0, 0);
+    will-change: transform;
+  }
+
+  .week-card {
+    animation: card-float 6s ease-in-out var(--float-delay) infinite alternate;
+  }
+
+  /* The bigger picture: each idea brightens near the middle of the screen */
+  [data-lit] {
+    opacity: calc(0.18 + 0.82 * var(--lit, 1));
+    transform: translate3d(calc((1 - var(--lit, 1)) * 1.75rem), 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes caret-pass {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes caret-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes flame-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-20deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12) rotate(2deg);
+  }
+  100% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+}
+
+@keyframes ignite {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.82;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes band-slide {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes card-float {
+  from {
+    transform: translate3d(0, -7px, 0) rotate(var(--tilt));
+  }
+  to {
+    transform: translate3d(0, 7px, 0) rotate(var(--tilt));
+  }
+}
+
+/*
+ * One phrase's turn in the 12-second cycle (four phrases, 3 seconds each):
+ * it rises in, holds, then rises out. The blurred copy shows only while it
+ * moves.
+ */
+@keyframes phrase-sharp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0.45em, 0);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  4.5% {
+    opacity: 1;
+    transform: none;
+  }
+  22% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  26.5%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -0.45em, 0);
+  }
+}
+
+@keyframes phrase-blur {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0.45em, 0);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  1.5% {
+    opacity: 0.65;
+  }
+  4.5% {
+    opacity: 0;
+    transform: none;
+  }
+  22% {
+    opacity: 0;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  24.5% {
+    opacity: 0.65;
+  }
+  26.5%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -0.45em, 0);
+  }
+}
