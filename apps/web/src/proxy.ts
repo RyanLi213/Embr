@@ -5,10 +5,19 @@ import { WELCOMED_COOKIE } from "@/lib/welcome";
 
 /**
  * A first-time visitor opening the home page hasn't seen the welcome page yet,
- * so they go there first. Returns nothing when the page can carry on as normal.
+ * so they go there first. Someone signed in skips it: signing in from the
+ * welcome page doesn't set the cookie, and Clerk then opens the home page.
+ * Returns nothing when the page can carry on as normal.
  */
-export function welcomeRedirect(request: NextRequest): NextResponse | undefined {
-  if (request.nextUrl.pathname === "/" && !request.cookies.has(WELCOMED_COOKIE)) {
+export function welcomeRedirect(
+  request: NextRequest,
+  { signedIn }: { signedIn: boolean },
+): NextResponse | undefined {
+  if (
+    request.nextUrl.pathname === "/" &&
+    !signedIn &&
+    !request.cookies.has(WELCOMED_COOKIE)
+  ) {
     return NextResponse.redirect(new URL("/welcome", request.url));
   }
   return undefined;
@@ -18,7 +27,10 @@ export function welcomeRedirect(request: NextRequest): NextResponse | undefined 
  * Runs on the server before each page is sent. Clerk reads who is signed in
  * (no page requires it: guests can use everything), then the welcome check.
  */
-export default clerkMiddleware((_auth, request) => welcomeRedirect(request));
+export default clerkMiddleware(async (auth, request) => {
+  const { isAuthenticated } = await auth();
+  return welcomeRedirect(request, { signedIn: isAuthenticated });
+});
 
 export const config = {
   matcher: [
