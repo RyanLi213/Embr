@@ -7,6 +7,7 @@
 /AGENTS.md
 /CLAUDE.md
 /docs/design.md
+/.claude/
 
 # Dependencies and build output
 node_modules/
