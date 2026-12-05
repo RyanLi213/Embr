@@ -6,6 +6,7 @@
 # Local-only working notes (kept on each person's own computer)
 /AGENTS.md
 /CLAUDE.md
+/docs/design.md
 
 # Dependencies and build output
 node_modules/
