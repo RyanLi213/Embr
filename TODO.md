@@ -25,9 +25,13 @@ request once CI passes.
 
 - [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
   work on the welcome page we already have (`/welcome`)
-- [ ] Delete the old website copy, `apps/web/website` (decided 2026-12-04,
-  `chore/remove-old-website`): nothing uses it, the live site stays on the
-  teammate's `embr-coral`, and Git history keeps a copy
+- [ ] Password help on sign-up (asked 2026-12-05): Ryan's password was refused
+  (found in a data breach) and he couldn't tell why until he pressed Continue.
+  Show the rules under the password field, tick each one as it's met, and say
+  plainly why a password was refused. Clerk's only rule now: at least 8
+  characters (Clerk's lowest); no uppercase, number or special-character rule,
+  and the breach check is off (2026-12-05). First see what Clerk's own form
+  already shows.
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
