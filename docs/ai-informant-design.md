@@ -1,6 +1,6 @@
 # Ask Embr: the AI informant (design)
 
-Status: approved by Ryan on 2026-12-11. Nothing here is built yet.
+Status: approved by Ryan on 2026-12-11. Step 1's library, "about you" and chat API are built (PRs #18 to #20); the Ask Embr page is built on `feature/ask-embr-page`.
 
 ## In one paragraph
 
