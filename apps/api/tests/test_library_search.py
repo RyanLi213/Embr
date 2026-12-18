@@ -26,16 +26,23 @@ def _as_text(vector: list[float]) -> str:
     return "[" + ",".join(str(value) for value in vector) + "]"
 
 
-def _add_document(database_url: str, url: str, title: str = "Arthritis") -> uuid.UUID:
+def _add_document(
+    database_url: str,
+    url: str,
+    title: str = "Arthritis",
+    conditions: tuple[str, ...] = (),
+    joints: tuple[str, ...] = (),
+) -> uuid.UUID:
     rows = asyncio.run(
         run_sql(
             database_url,
             """
-            INSERT INTO library_documents (url, kind, source, title, content_hash)
-            VALUES (:url, 'guide', 'NIAMS', :title, 'hash')
+            INSERT INTO library_documents
+                (url, kind, source, title, content_hash, conditions, joints)
+            VALUES (:url, 'guide', 'NIAMS', :title, 'hash', :conditions, :joints)
             RETURNING id
             """,
-            {"url": url, "title": title},
+            {"url": url, "title": title, "conditions": list(conditions), "joints": list(joints)},
         )
     )
     document_id: uuid.UUID = rows[0][0]
@@ -70,12 +77,24 @@ def _add_chunk(
 
 
 def _search(
-    database_url: str, embedding: list[float], model: str = "voyage-4", limit: int = 5
+    database_url: str,
+    embedding: list[float],
+    model: str = "voyage-4",
+    limit: int = 5,
+    prefer_conditions: tuple[str, ...] = (),
+    prefer_joints: tuple[str, ...] = (),
 ) -> list[ChunkHit]:
     async def run() -> list[ChunkHit]:
         engine = create_engine(database_url)
         async with create_session_factory(engine)() as session:
-            hits = await search_chunks(session, embedding=embedding, model=model, limit=limit)
+            hits = await search_chunks(
+                session,
+                embedding=embedding,
+                model=model,
+                limit=limit,
+                prefer_conditions=prefer_conditions,
+                prefer_joints=prefer_joints,
+            )
         await engine.dispose()
         return hits
 
@@ -133,3 +152,60 @@ def test_hits_carry_their_page_title_source_and_address(database_url: str) -> No
     assert hit.heading == "Overview"
     assert hit.text == "Joint pain."
     assert isinstance(hit.chunk_id, uuid.UUID)
+
+
+# Two pieces, one a little closer to the question than the other: about 0.010 apart in
+# distance (0.005 and 0.016), less than either boost, so a boost decides which comes first
+_CLOSER = _vector((0, 1.0), (1, 0.10))
+_FURTHER = _vector((0, 1.0), (1, 0.18))
+
+
+def _two_pages(
+    database_url: str, conditions: tuple[str, ...] = (), joints: tuple[str, ...] = ()
+) -> None:
+    """The closer page has no tags; the further one has the given ones."""
+    closer = _add_document(database_url, "https://example.org/closer")
+    further = _add_document(
+        database_url, "https://example.org/further", conditions=conditions, joints=joints
+    )
+    _add_chunk(database_url, closer, 0, _CLOSER, text="closer")
+    _add_chunk(database_url, further, 0, _FURTHER, text="further")
+
+
+def test_a_matching_condition_moves_a_page_up(database_url: str) -> None:
+    _two_pages(database_url, conditions=("ra",))
+
+    assert [hit.text for hit in _search(database_url, _vector((0, 1.0)))] == ["closer", "further"]
+    assert [
+        hit.text for hit in _search(database_url, _vector((0, 1.0)), prefer_conditions=("ra",))
+    ] == ["further", "closer"]
+
+
+def test_a_condition_that_doesnt_match_changes_nothing(database_url: str) -> None:
+    _two_pages(database_url, conditions=("ra",))
+
+    hits = _search(database_url, _vector((0, 1.0)), prefer_conditions=("oa",))
+
+    assert [hit.text for hit in hits] == ["closer", "further"]
+
+
+def test_a_matching_joint_moves_a_page_up(database_url: str) -> None:
+    _two_pages(database_url, joints=("knees",))
+
+    hits = _search(database_url, _vector((0, 1.0)), prefer_joints=("hips", "knees"))
+
+    assert [hit.text for hit in hits] == ["further", "closer"]
+
+
+def test_the_boost_never_changes_the_reported_distance(database_url: str) -> None:
+    _two_pages(database_url, conditions=("ra",), joints=("knees",))
+
+    plain = {hit.text: hit.distance for hit in _search(database_url, _vector((0, 1.0)))}
+    boosted = {
+        hit.text: hit.distance
+        for hit in _search(
+            database_url, _vector((0, 1.0)), prefer_conditions=("ra",), prefer_joints=("knees",)
+        )
+    }
+
+    assert boosted == pytest.approx(plain)
