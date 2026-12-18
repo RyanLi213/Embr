@@ -38,12 +38,18 @@ pull request.
 - [ ] Step 1, benchmark v1: answer, safety and "about you" scores; embedding
   comparison (plan: `docs/plans/2026-12-18-ask-embr-benchmark.md`). Haiku
   only for now (decided 2026-12-18)
+  - [ ] The first real runs and their results, in a follow-up pull request
+    (decided 2026-12-18): Ryan checks every line of the two test sets, adds
+    `EMBR_ANTHROPIC_API_KEY` and `EMBR_VOYAGE_API_KEY` to `apps/api/.env`,
+    runs `uv add --group bench fastembed`, then the runs (about $0.55) and
+    his 30 hand grades (steps in `docs/benchmark.md`)
   - [ ] Later: compare Sonnet 5.5 and Opus 5.5 answering, after topping up
     Anthropic credit (about $5 to $8 a run)
-- [ ] Step 2, the daily "what's new" job (Cloud Run job and scheduler)
-- [ ] Step 2, "New for you" cards in the chat, and benchmark v2
-- [ ] Step 3, the agent version of the daily job (LangGraph), scored against
-  step 2's job
+- [ ] Step 2, one pull request (decided 2026-12-18): the daily "what's new"
+  job (Cloud Run job and scheduler), the "New for you" cards in the chat, and
+  benchmark v2
+- [ ] Step 3, the agent version of the daily job (LangGraph, in our own Cloud
+  Run job, decided 2026-12-18), scored against step 2's job
 
 ## Milestone 3: privacy, consent and a smoother site (agreed 2026-11-22)
 
