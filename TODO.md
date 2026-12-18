@@ -25,13 +25,11 @@ request once CI passes.
 Design: `docs/ai-informant-design.md` (approved 2026-12-11). Each line is one
 pull request.
 
-- [ ] Step 1, library: trusted guides, Voyage embeddings, search, and the
-  retrieval benchmark (free, in CI)
-  - [ ] Later: upgrade the retrieval test questions
-    (`apps/api/bench/data/retrieval_questions.jsonl`) with the team, who have
-    the medical knowledge. The 159 there now were drafted from the pages' own
-    words and are fairly basic. Then remake the fixture and floors (steps in
-    `docs/benchmark.md`).
+- [ ] Later: upgrade the retrieval test questions
+  (`apps/api/bench/data/retrieval_questions.jsonl`) with the team, who have
+  the medical knowledge. The 159 there now were drafted from the pages' own
+  words and are fairly basic. Then remake the fixture and floors (steps in
+  `docs/benchmark.md`).
 - [ ] Step 1, "about you": table, API and the Profile card
 - [ ] Step 1, the chat: the Ask Embr page, safety check, answers with
   sources, daily limit, Langfuse
