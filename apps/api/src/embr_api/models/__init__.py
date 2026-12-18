@@ -3,6 +3,7 @@ which is what Alembic compares against when it writes a migration."""
 
 from embr_api.models.base import Base
 from embr_api.models.check_in import CheckIn
+from embr_api.models.library import LibraryChunk, LibraryDocument
 from embr_api.models.user import User
 
-__all__ = ["Base", "CheckIn", "User"]
+__all__ = ["Base", "CheckIn", "LibraryChunk", "LibraryDocument", "User"]
