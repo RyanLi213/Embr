@@ -86,7 +86,7 @@ async def run_chat(
     yield ChatRemaining(left=count.left)
 
     outcome = "answered"
-    reply = _reply(
+    steps = reply(
         session_factory=session_factory,
         ai=ai,
         turns=turns,
@@ -95,7 +95,7 @@ async def run_chat(
         trace=trace,
     )
     # aclosing: if the person leaves mid-answer, Claude's stream is closed right away
-    async with aclosing(reply) as events:
+    async with aclosing(steps) as events:
         async for event in events:
             if isinstance(event, ChatFixed):
                 outcome = f"fixed:{event.reason}"
@@ -107,7 +107,7 @@ async def run_chat(
     await trace.finish(outcome)
 
 
-async def _reply(
+async def reply(
     *,
     session_factory: async_sessionmaker[AsyncSession],
     ai: ChatAI,
@@ -116,7 +116,8 @@ async def _reply(
     about_you: AboutYouAnswers | None,
     trace: ChatTrace,
 ) -> AsyncGenerator[ChatEvent]:
-    """Every event between `remaining` and `done`."""
+    """Every event between `remaining` and `done`. The answer benchmark runs it too, so it
+    scores exactly what people get."""
     if not count.allowed:
         yield ChatFixed(reason="limit", retry_in_hours=count.retry_in_hours)
         return

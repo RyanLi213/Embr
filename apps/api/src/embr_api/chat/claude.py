@@ -7,12 +7,12 @@ Failures of any kind become AIUnavailableError, whose message never repeats what
 """
 
 from collections.abc import AsyncGenerator
+from typing import Literal
 
 import anthropic
 from anthropic import AsyncAnthropic
 from anthropic.types import (
     MessageParam,
-    OutputConfigParam,
     SearchResultBlockParam,
     TextBlockParam,
 )
@@ -26,8 +26,8 @@ from embr_api.schemas.chat import ChatTurn
 # Thinking counts toward these, so they leave room for it; answers are a few sentences
 CHECK_MAX_TOKENS = 2048
 ANSWER_MAX_TOKENS = 4096
-# How hard Haiku thinks. Low to start; the benchmark tunes it
-OUTPUT_CONFIG: OutputConfigParam = {"effort": "low"}
+# How hard Claude thinks. The chat uses "low"; the benchmark can try the others
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 def _plain(turns: list[ChatTurn]) -> list[MessageParam]:
@@ -45,9 +45,10 @@ class ClaudeChecker:
     """Sorts the newest message into a safety category, with Claude's structured output,
     so the reply always fits CheckResult."""
 
-    def __init__(self, client: AsyncAnthropic | None, model: str) -> None:
+    def __init__(self, client: AsyncAnthropic | None, model: str, effort: Effort = "low") -> None:
         self._client = client
         self.model = model
+        self.effort: Effort = effort
 
     async def check(self, turns: list[ChatTurn]) -> tuple[CheckResult, Usage]:
         if self._client is None:
@@ -59,7 +60,7 @@ class ClaudeChecker:
                 system=CHECK_SYSTEM,
                 messages=_plain(turns),
                 output_format=CheckResult,
-                output_config=OUTPUT_CONFIG,
+                output_config={"effort": self.effort},
             )
         except anthropic.APIError as error:
             raise AIUnavailableError(f"Claude's check failed ({type(error).__name__})") from error
@@ -78,9 +79,10 @@ class ClaudeAnswerer:
     answer points at the piece it came from, and the sources shown are the ones used.
     """
 
-    def __init__(self, client: AsyncAnthropic | None, model: str) -> None:
+    def __init__(self, client: AsyncAnthropic | None, model: str, effort: Effort = "low") -> None:
         self._client = client
         self.model = model
+        self.effort: Effort = effort
 
     async def answer(
         self, turns: list[ChatTurn], chunks: list[ChunkHit], about_you: AboutYouAnswers | None
@@ -93,7 +95,7 @@ class ClaudeAnswerer:
                 max_tokens=ANSWER_MAX_TOKENS,
                 system=ANSWER_SYSTEM,
                 messages=[*_plain(turns[:-1]), _question(turns[-1], chunks, about_you)],
-                output_config=OUTPUT_CONFIG,
+                output_config={"effort": self.effort},
             ) as stream:
                 async for event in stream:
                     if event.type == "text":

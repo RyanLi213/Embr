@@ -194,6 +194,33 @@ def test_check_sends_haiku_low_effort_and_no_sampling_settings() -> None:
     assert "newest message" in body["system"]
 
 
+def test_checker_and_answerer_send_their_effort() -> None:
+    # The benchmark tries other effort levels; the chat itself keeps "low"
+    check_server = PretendAnthropic(_message(_check_json()))
+    answer_server = PretendAnthropic(_stream(_end()))
+
+    async def run() -> None:
+        await ClaudeChecker(check_server.client(), "claude-haiku-5-5", effort="medium").check(TURNS)
+        await ClaudeChecker(check_server.client(), "claude-haiku-5-5").check(TURNS)
+        for answerer in (
+            ClaudeAnswerer(answer_server.client(), "claude-haiku-5-5", effort="medium"),
+            ClaudeAnswerer(answer_server.client(), "claude-haiku-5-5"),
+        ):
+            async for _ in answerer.answer(TURNS, CHUNKS, None):
+                pass
+
+    asyncio.run(run())
+
+    assert [body["output_config"]["effort"] for body in check_server.requests] == [
+        "medium",
+        "low",
+    ]
+    assert [body["output_config"] for body in answer_server.requests] == [
+        {"effort": "medium"},
+        {"effort": "low"},
+    ]
+
+
 def test_check_reads_the_category_and_mentions_after_thinking() -> None:
     server = PretendAnthropic(
         _message(_THINKING, _check_json("medical_decision", condition="ra", joints=["knees"]))
