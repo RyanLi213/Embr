@@ -8,6 +8,7 @@ const PAGES: { path: string; heading: string | RegExp; form?: boolean }[] = [
   { path: "/", heading: /^Good (morning|afternoon|evening), friend\.$/ },
   { path: "/check-in", heading: "How is your pain today?" },
   { path: "/calendar", heading: "Calendar" },
+  { path: "/ask", heading: "Questions about living with arthritis?" },
   { path: "/community", heading: "You shouldn’t have to do this alone." },
   { path: "/profile", heading: "Take Embr with you." },
   { path: "/sign-in", heading: "Welcome back.", form: true },

@@ -31,9 +31,19 @@ export default defineConfig({
     {
       command: "uv run uvicorn embr_api.main:app --port 8000",
       cwd: "../api",
+      env: {
+        // Ask Embr's AI is played by canned replies, so tests never make paid calls
+        EMBR_AI_MODE: "fake",
+        // Repeated runs on a laptop share one database, so the daily limit must never be hit
+        EMBR_DAILY_QUESTION_LIMIT: "1000",
+        // Tracing off, even if apps/api/.env has Langfuse's keys
+        EMBR_LANGFUSE_PROJECT_ID: "",
+      },
       // Ready to test once it runs (the database is started before the tests)
       url: `${API_URL}/v1/health/live`,
-      reuseExistingServer: !process.env.CI,
+      // Never reuse an API that's already running: it would use the real AI. On a laptop,
+      // stop the API before running these tests (Playwright says so if it's running)
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {
