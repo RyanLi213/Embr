@@ -55,6 +55,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/about-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the signed-in person has told Ask Embr about themselves, or null if nothing */
+        get: operations["load_v1_me_about_you_get"];
+        /** Save what the signed-in person tells Ask Embr, replacing any earlier answers */
+        put: operations["save_v1_me_about_you_put"];
+        post?: never;
+        /** Delete what the signed-in person told Ask Embr (safe to repeat) */
+        delete: operations["delete_v1_me_about_you_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/check-ins/{date}": {
         parameters: {
             query?: never;
@@ -111,6 +130,41 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AboutYouAnswers
+         * @description What a person tells Ask Embr about themselves, as the website sends it.
+         */
+        AboutYouAnswers: {
+            /**
+             * Condition
+             * @enum {string}
+             */
+            condition: "ra" | "oa" | "both" | "other" | "not_sure";
+            /** Joints */
+            joints: ("hands_wrists" | "knees" | "hips" | "back_neck" | "feet_ankles" | "shoulders" | "elbows")[];
+            /** Topics */
+            topics: ("gadgets_tools" | "exercise_movement" | "research_news" | "sleep_energy" | "work_travel" | "mood_coping")[];
+        };
+        /**
+         * AboutYouResponse
+         * @description Someone's saved answers, as the API sends them back.
+         */
+        AboutYouResponse: {
+            /**
+             * Condition
+             * @enum {string}
+             */
+            condition: "ra" | "oa" | "both" | "other" | "not_sure";
+            /** Joints */
+            joints: ("hands_wrists" | "knees" | "hips" | "back_neck" | "feet_ankles" | "shoulders" | "elbows")[];
+            /** Topics */
+            topics: ("gadgets_tools" | "exercise_movement" | "research_news" | "sleep_energy" | "work_travel" | "mood_coping")[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * CheckInAnswers
          * @description One day's answers, as the website sends them. The day itself is in the address.
@@ -367,6 +421,98 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
                 };
+            };
+            /** @description Not signed in, or the sign-in token isn't valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    load_v1_me_about_you_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutYouResponse"] | null;
+                };
+            };
+            /** @description Not signed in, or the sign-in token isn't valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_v1_me_about_you_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AboutYouAnswers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutYouResponse"];
+                };
+            };
+            /** @description Not signed in, or the sign-in token isn't valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_v1_me_about_you_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the sign-in token isn't valid */
             401: {

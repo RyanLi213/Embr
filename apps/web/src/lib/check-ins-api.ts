@@ -1,10 +1,9 @@
 import type { ApiCheckIn, ApiCheckInAnswers } from "@embr/api-client";
 
-import { api } from "./api";
+import { api, refused, send, signedIn } from "./api";
 import { monthRange, type Month, yearRange } from "./calendar";
 import { type CheckIn, checkInSchema } from "./check-in";
 import { QUESTIONS_VERSION } from "./check-in-questions";
-import { CheckInsError } from "./problems";
 import type { CheckIns } from "./store-load-check-in";
 
 /**
@@ -16,24 +15,6 @@ import type { CheckIns } from "./store-load-check-in";
 /** The most check-ins one import can send (the API's limit) */
 export const IMPORT_LIMIT = 1000;
 
-/**
- * Sends one request. No answer at all (no internet, or Embr can't be reached)
- * becomes an "unreachable" problem, so screens can say so.
- */
-async function send<T>(what: string, request: () => Promise<T>): Promise<T> {
-  try {
-    return await request();
-  } catch {
-    throw new CheckInsError("unreachable", `${what}: no answer from the API`);
-  }
-}
-
-/** The API answered with an error: an expired sign-in (401), or anything else on our side */
-function refused(what: string, response: Response): CheckInsError {
-  const problem = response.status === 401 ? "signed-out" : "server";
-  return new CheckInsError(problem, `${what} failed (${response.status})`, response.status);
-}
-
 /** What moving a browser's check-ins into the account did */
 export type ImportResult = {
   /** Days moved from the browser into the account */
@@ -41,10 +22,6 @@ export type ImportResult = {
   /** The account's own version of each day that was in both and differed */
   conflicts: CheckIn[];
 };
-
-function signedIn(token: string) {
-  return { headers: { Authorization: `Bearer ${token}` } };
-}
 
 /** The website's shape of a check-in. The API's extra details (like when it was saved) are left out. */
 function fromApi(saved: ApiCheckIn): CheckIn {

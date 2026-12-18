@@ -5,7 +5,7 @@
  */
 import { vi } from "vitest";
 
-type FakeUser = { fullName: string | null; email: string | null; phone: string | null };
+type FakeUser = { id: string; fullName: string | null; email: string | null; phone: string | null };
 
 const state = {
   loaded: true,
@@ -18,10 +18,10 @@ export const fakeClerk = {
   signOut: vi.fn(async () => {}),
 };
 
-/** Signs in a made-up person (change any detail with `user`) */
+/** Signs in a made-up person (change any detail with `user`, or the `id` for someone else) */
 export function signInAs(user: Partial<FakeUser> = {}) {
   state.loaded = true;
-  state.user = { fullName: "Alex Example", email: "alex@example.com", phone: null, ...user };
+  state.user = { id: "user_test", fullName: "Alex Example", email: "alex@example.com", phone: null, ...user };
 }
 
 /** Clerk hasn't started yet, as on the server or the first moment in the browser */
@@ -57,7 +57,7 @@ export const fakeClerkModule = {
   useAuth: () => ({
     isLoaded: state.loaded,
     isSignedIn: state.loaded ? Boolean(state.user) : undefined,
-    userId: state.loaded ? (state.user ? "user_test" : null) : undefined,
+    userId: state.loaded ? (state.user?.id ?? null) : undefined,
     sessionId: state.user ? "sess_test" : null,
     getToken: fakeClerk.getToken,
   }),

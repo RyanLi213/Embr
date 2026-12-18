@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from embr_api.core.config import Settings, get_settings
 from embr_api.core.database import create_engine, create_session_factory
-from embr_api.routes import check_ins, health, me
+from embr_api.routes import about_you, check_ins, health, me
 
 
 async def _refused_without_repeating_it(request: Request, error: Exception) -> JSONResponse:
@@ -55,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1 = APIRouter(prefix="/v1")
     v1.include_router(health.router)
     v1.include_router(me.router)
+    v1.include_router(about_you.router)
     v1.include_router(check_ins.router)
     app.include_router(v1)
 
