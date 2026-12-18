@@ -46,6 +46,8 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# So tests can import the benchmark code in bench/
+pythonpath = ["."]
 addopts = "--cov=embr_api --cov-report=term-missing --cov-fail-under=90"
 
 [tool.coverage.run]
