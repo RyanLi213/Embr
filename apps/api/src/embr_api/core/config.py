@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +23,12 @@ class Settings(BaseSettings):
     # Our Clerk app's public address, which signs the sign-in tokens. Not a
     # secret. Without it, sign-in endpoints answer 503 "not set up".
     clerk_issuer: str | None = None
+
+    # Voyage AI's key, for turning text into numbers (embeddings) for Ask Embr's
+    # search. Secret: only in `.env` and Secret Manager. Hidden when settings are printed.
+    voyage_api_key: SecretStr | None = None
+    # Which Voyage model makes the numbers. Changing it means reloading the library
+    embedding_model: str = "voyage-4"
 
 
 @lru_cache

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "uv run fastapi dev src/embr_api/main.py --port 8000",
     "lint": "uv run ruff check . && uv run ruff format --check .",
-    "typecheck": "uv run mypy src tests",
+    "typecheck": "uv run mypy src tests bench",
     "test": "uv run pytest",
     "db:migrate": "uv run alembic upgrade head",
     "openapi": "uv run python scripts/export_openapi.py",

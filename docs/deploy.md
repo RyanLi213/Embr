@@ -9,6 +9,7 @@ How Embr runs online, how a change goes live, and what to do when something goes
 - [See the API's logs](#see-the-apis-logs)
 - [Change a setting](#change-a-setting)
 - [Change Neon's password](#change-neons-password)
+- [Loading the library](#loading-the-library)
 - [Costs and limits](#costs-and-limits)
 - [Build it all again from nothing](#build-it-all-again-from-nothing)
 - [Problems we have hit](#problems-we-have-hit)
@@ -155,6 +156,32 @@ Website settings live in Vercel → **Settings → Environment Variables**. `NEX
 
 ---
 
+## Loading the library
+
+Ask Embr answers from a library of trusted guide pages (NIAMS and MedlinePlus, listed in `apps/api/src/embr_api/library/pages.py`). A command reads each page, cuts it into pieces, turns them into numbers with Voyage AI, and saves them in the `library_documents` and `library_chunks` tables.
+
+**When to run it:**
+
+- Once after the deploy that applies migration `0004` (the library tables).
+- Whenever `pages.py` changes (a page added or removed), or the embedding model changes.
+- Now and then, to pick up changes the sites have made to their pages.
+
+**Online (Neon):** first add `EMBR_VOYAGE_API_KEY=<key>` to `apps/api/.env.production` yourself (never paste the key anywhere else). Then, in `apps/api`:
+
+```
+uv run --env-file .env.production python -m embr_api.library.load_guides
+```
+
+**Locally:** the same command without `--env-file .env.production` (the key goes in `apps/api/.env`).
+
+**What it prints:** which database it's loading (`local` or `online`, never the address), one line per page (`Added`, `Updated`, `Unchanged` or `Failed` with the reason), how many pages it removed, and the Voyage tokens used. It ends with exit code 0, or 1 if a page failed.
+
+**Safe to repeat:** unchanged pages are skipped and cost nothing. A page that can't be downloaded or read (fewer than 100 words usually means the site changed its layout) is reported, and its stored copy is kept. Pages dropped from the list are only removed when every listed page loaded, so a network hiccup never empties the library.
+
+**If it says `Voyage answered 429`:** Voyage is limiting requests. Without a payment method on the Voyage account the limit is 3 requests and 10,000 tokens a minute; run the command again a minute later (finished pages are skipped), or add a payment method in Voyage's billing page.
+
+---
+
 ## Costs and limits
 
 - **Cloud Run:** free up to 2 million requests and 180,000 vCPU-seconds a month. Scales to 0 copies when unused, at most 2.
@@ -162,6 +189,7 @@ Website settings live in Vercel → **Settings → Environment Variables**. `NEX
 - **Artifact Registry:** keeps the newest 5 images and deletes older ones, to stay inside the free 0.5 GB.
 - **Uptime check and alert:** the checks are free (about 8,600 a month; 1 million are free). The alert rule is about $0.10 US a month, plus a little for the data it reads.
 - **Budget alert:** $5 CAD a month (Google Cloud → Billing → Budgets & alerts). It warns by email; it doesn't stop anything.
+- **Voyage AI** (the library's embeddings): the first 200 million tokens are free, then $0.06 US per million for `voyage-4`. Loading all 10 guide pages uses about 11,000 tokens.
 - **Free trial credits** end 2027-02-24. Upgrade to a paid billing account before then, or Google switches the API off.
 
 ---
