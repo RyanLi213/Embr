@@ -9,9 +9,16 @@ type AnswerOptionsProps<T> = {
   /** The picked answer, or undefined when nothing is picked yet */
   value: T | undefined;
   onChange: (value: T) => void;
-  /** Five answers sit in one row on computers; two (yes and no) sit side by side */
-  layout?: "row" | "pair";
+  /**
+   * Five answers sit in one row on computers; two (yes and no) sit side by side.
+   * "grid": longer answers in two columns of shorter buttons, for a narrow card.
+   */
+  layout?: "row" | "pair" | "grid";
 };
+
+/** The look of one big answer button, picked or not (shared with `PickAny`) */
+export const ANSWER_BUTTON =
+  "flex min-h-14 cursor-pointer items-center justify-center rounded-2xl border-2 border-border bg-card px-4 py-3 text-center text-base leading-tight font-extrabold transition-colors hover:border-[#e8b98f] has-checked:border-primary has-checked:bg-accent has-checked:text-primary has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring/40";
 
 /**
  * Big, easy-to-press answer buttons. Underneath they are real radio buttons,
@@ -34,7 +41,7 @@ export function AnswerOptions<T>({
       {options.map((option) => (
         <label
           key={option.label}
-          className="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl border-2 border-border bg-card px-4 py-3 text-center text-base leading-tight font-extrabold transition-colors hover:border-[#e8b98f] has-checked:border-primary has-checked:bg-accent has-checked:text-primary has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring/40 md:min-h-[88px]"
+          className={cn(ANSWER_BUTTON, layout !== "grid" && "md:min-h-[88px]")}
         >
           <input
             type="radio"

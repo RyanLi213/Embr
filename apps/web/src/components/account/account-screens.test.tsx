@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GuestBanner } from "@/components/check-in/guest-banner";
@@ -42,9 +42,23 @@ describe("ProfileScreen", () => {
     );
   });
 
+  it("never shows guests what Ask Embr knows", () => {
+    render(<ProfileScreen />);
+
+    expect(screen.queryByText("What Ask Embr knows about you")).not.toBeInTheDocument();
+  });
+
+  it("shows signed-in people what Ask Embr knows about them, under their account", async () => {
+    signInAs();
+    renderInApp(<ProfileScreen />);
+
+    const card = await screen.findByRole("region", { name: "What Ask Embr knows about you" });
+    expect(await within(card).findByRole("button", { name: "Add" })).toBeInTheDocument();
+  });
+
   it("shows the signed-in person's name, email and phone", () => {
     signInAs({ fullName: "Alex Example", email: "alex@example.com", phone: "+15550100" });
-    render(<ProfileScreen />);
+    renderInApp(<ProfileScreen />);
 
     expect(heading()).toHaveTextContent("Alex Example");
     expect(screen.getByText("alex@example.com")).toBeInTheDocument();
@@ -57,7 +71,7 @@ describe("ProfileScreen", () => {
 
   it("leaves out details the person hasn't given, and welcomes them without a name", () => {
     signInAs({ fullName: null, email: "sam@example.com", phone: null });
-    render(<ProfileScreen />);
+    renderInApp(<ProfileScreen />);
 
     expect(heading()).toHaveTextContent("Welcome to Embr");
     expect(screen.queryByText("Phone")).not.toBeInTheDocument();
@@ -65,7 +79,7 @@ describe("ProfileScreen", () => {
 
   it("signs out and goes home", () => {
     signInAs();
-    render(<ProfileScreen />);
+    renderInApp(<ProfileScreen />);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(fakeClerk.signOut).toHaveBeenCalledWith({ redirectUrl: "/" });
