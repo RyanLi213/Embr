@@ -86,6 +86,110 @@
         ]
       }
     },
+    "/v1/me/about-you": {
+      "get": {
+        "tags": [
+          "about-you"
+        ],
+        "summary": "What the signed-in person has told Ask Embr about themselves, or null if nothing",
+        "operationId": "load_v1_me_about_you_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AboutYouResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Load V1 Me About You Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in token isn't valid"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "about-you"
+        ],
+        "summary": "Save what the signed-in person tells Ask Embr, replacing any earlier answers",
+        "operationId": "save_v1_me_about_you_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AboutYouAnswers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutYouResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in token isn't valid"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "about-you"
+        ],
+        "summary": "Delete what the signed-in person told Ask Embr (safe to repeat)",
+        "operationId": "delete_v1_me_about_you_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in token isn't valid"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/check-ins/{date}": {
       "put": {
         "tags": [
@@ -310,6 +414,122 @@
   },
   "components": {
     "schemas": {
+      "AboutYouAnswers": {
+        "properties": {
+          "condition": {
+            "type": "string",
+            "enum": [
+              "ra",
+              "oa",
+              "both",
+              "other",
+              "not_sure"
+            ],
+            "title": "Condition"
+          },
+          "joints": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "hands_wrists",
+                "knees",
+                "hips",
+                "back_neck",
+                "feet_ankles",
+                "shoulders",
+                "elbows"
+              ]
+            },
+            "type": "array",
+            "title": "Joints"
+          },
+          "topics": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "gadgets_tools",
+                "exercise_movement",
+                "research_news",
+                "sleep_energy",
+                "work_travel",
+                "mood_coping"
+              ]
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "condition",
+          "joints",
+          "topics"
+        ],
+        "title": "AboutYouAnswers",
+        "description": "What a person tells Ask Embr about themselves, as the website sends it."
+      },
+      "AboutYouResponse": {
+        "properties": {
+          "condition": {
+            "type": "string",
+            "enum": [
+              "ra",
+              "oa",
+              "both",
+              "other",
+              "not_sure"
+            ],
+            "title": "Condition"
+          },
+          "joints": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "hands_wrists",
+                "knees",
+                "hips",
+                "back_neck",
+                "feet_ankles",
+                "shoulders",
+                "elbows"
+              ]
+            },
+            "type": "array",
+            "title": "Joints"
+          },
+          "topics": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "gadgets_tools",
+                "exercise_movement",
+                "research_news",
+                "sleep_energy",
+                "work_travel",
+                "mood_coping"
+              ]
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "condition",
+          "joints",
+          "topics",
+          "updated_at"
+        ],
+        "title": "AboutYouResponse",
+        "description": "Someone's saved answers, as the API sends them back."
+      },
       "CheckInAnswers": {
         "properties": {
           "questions_version": {
