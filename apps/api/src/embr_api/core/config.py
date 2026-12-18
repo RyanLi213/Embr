@@ -1,8 +1,9 @@
 """Application settings, read from environment variables (and `.env` locally)."""
 
 from functools import lru_cache
+from typing import Literal, Self
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +30,31 @@ class Settings(BaseSettings):
     voyage_api_key: SecretStr | None = None
     # Which Voyage model makes the numbers. Changing it means reloading the library
     embedding_model: str = "voyage-4"
+
+    # Anthropic's key, for Ask Embr's safety check and answers. Secret, like Voyage's.
+    # Without it the chat answers "isn't answering right now"
+    anthropic_api_key: SecretStr | None = None
+    # The Claude model for each step, one setting each so the benchmark can compare others
+    check_model: str = "claude-haiku-5-5"
+    answer_model: str = "claude-haiku-5-5"
+    # "fake" swaps Claude and Voyage for canned replies (tests, and trying the chat for free
+    # on your laptop). Never allowed online
+    ai_mode: Literal["real", "fake"] = "real"
+    # Questions each person may ask Ask Embr in any 24 hours
+    daily_question_limit: int = 30
+
+    # Langfuse, which shows how each chat went in numbers only (time, tokens, cost), never
+    # what was said. Tracing is off unless both are set. The key is secret; the project's
+    # ID is not
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_project_id: str | None = None
+    langfuse_otel_endpoint: str = "https://us.cloud.langfuse.com/api/public/otel/v1/traces"
+
+    @model_validator(mode="after")
+    def _never_fake_online(self) -> Self:
+        if self.ai_mode == "fake" and self.environment == "production":
+            raise ValueError("the fake AI can't be used in production")
+        return self
 
 
 @lru_cache
