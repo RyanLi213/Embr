@@ -30,9 +30,11 @@ pull request.
   the medical knowledge. The 159 there now were drafted from the pages' own
   words and are fairly basic. Then remake the fixture and floors (steps in
   `docs/benchmark.md`).
-- [ ] Step 1, "about you": table, API and the Profile card
-- [ ] Step 1, the chat: the Ask Embr page, safety check, answers with
-  sources, daily limit, Langfuse
+- [ ] Step 1, the chat API: daily limit, safety check, search, answers with
+  sources, Langfuse traces, Terraform secrets, a fake AI for tests (plan:
+  `docs/plans/2026-12-17-ask-embr-chat-api.md`)
+- [ ] Step 1, the Ask Embr page: the chat screen, the menu's "Ask" item, the
+  notice, the first-visit questions, the end-to-end test
   - [ ] Before the chat goes live, decide whether to opt out of Voyage AI
     using Embr's data to train its models (Voyage dashboard, Organization,
     Terms of Service, slide "Opted In" to "Opted Out"; needs the card on
