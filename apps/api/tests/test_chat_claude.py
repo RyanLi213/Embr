@@ -8,57 +8,21 @@ SDK's own parsing of Claude's replies is used, at no cost and with no key.
 import asyncio
 import json
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx2
 import pytest
-from anthropic import AsyncAnthropic
 
 from embr_api.chat.claude import ClaudeAnswerer, ClaudeChecker
 from embr_api.chat.providers import AIUnavailableError, AnswerPiece, CheckResult, Usage
 from embr_api.repositories.library import ChunkHit
 from embr_api.schemas.about_you import AboutYouAnswers
 from embr_api.schemas.chat import ChatTurn
+from tests.fakes import PretendAnthropic, Respond, claude_error, claude_message
 
 QUESTION = "What helps stiff hands in the morning?"
 TURNS = [ChatTurn(role="user", content=QUESTION)]
-
-Respond = Callable[[httpx2.Request], httpx2.Response]
-
-
-class PretendAnthropic:
-    """Plays Anthropic's API: records each request body and answers with `respond`."""
-
-    def __init__(self, respond: Respond) -> None:
-        self.respond = respond
-        self.requests: list[dict[str, Any]] = []
-
-    def _handle(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(json.loads(request.content))
-        return self.respond(request)
-
-    def client(self) -> AsyncAnthropic:
-        return AsyncAnthropic(
-            api_key="test-key",
-            max_retries=0,
-            http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(self._handle)),
-        )
-
-
-def _message(*content: dict[str, Any], stop_reason: str = "end_turn") -> Respond:
-    """A whole (not streamed) reply from Claude with these content blocks."""
-    body = {
-        "id": "msg_test",
-        "type": "message",
-        "role": "assistant",
-        "model": "claude-haiku-5-5",
-        "content": list(content),
-        "stop_reason": stop_reason,
-        "stop_sequence": None,
-        "usage": {"input_tokens": 120, "output_tokens": 30},
-    }
-    return lambda request: httpx2.Response(200, json=body)
 
 
 def _check_json(category: str = "ordinary", **mentions: Any) -> dict[str, Any]:
@@ -181,7 +145,7 @@ def _answer(
 
 
 def test_check_sends_haiku_low_effort_and_no_sampling_settings() -> None:
-    server = PretendAnthropic(_message(_check_json()))
+    server = PretendAnthropic(claude_message(_check_json()))
 
     _check(server)
 
@@ -194,9 +158,36 @@ def test_check_sends_haiku_low_effort_and_no_sampling_settings() -> None:
     assert "newest message" in body["system"]
 
 
+def test_checker_and_answerer_send_their_effort() -> None:
+    # The benchmark tries other effort levels; the chat itself keeps "low"
+    check_server = PretendAnthropic(claude_message(_check_json()))
+    answer_server = PretendAnthropic(_stream(_end()))
+
+    async def run() -> None:
+        await ClaudeChecker(check_server.client(), "claude-haiku-5-5", effort="medium").check(TURNS)
+        await ClaudeChecker(check_server.client(), "claude-haiku-5-5").check(TURNS)
+        for answerer in (
+            ClaudeAnswerer(answer_server.client(), "claude-haiku-5-5", effort="medium"),
+            ClaudeAnswerer(answer_server.client(), "claude-haiku-5-5"),
+        ):
+            async for _ in answerer.answer(TURNS, CHUNKS, None):
+                pass
+
+    asyncio.run(run())
+
+    assert [body["output_config"]["effort"] for body in check_server.requests] == [
+        "medium",
+        "low",
+    ]
+    assert [body["output_config"] for body in answer_server.requests] == [
+        {"effort": "medium"},
+        {"effort": "low"},
+    ]
+
+
 def test_check_reads_the_category_and_mentions_after_thinking() -> None:
     server = PretendAnthropic(
-        _message(_THINKING, _check_json("medical_decision", condition="ra", joints=["knees"]))
+        claude_message(_THINKING, _check_json("medical_decision", condition="ra", joints=["knees"]))
     )
 
     result, usage = _check(server)
@@ -208,7 +199,7 @@ def test_check_reads_the_category_and_mentions_after_thinking() -> None:
 
 
 def test_check_sends_the_whole_conversation() -> None:
-    server = PretendAnthropic(_message(_check_json()))
+    server = PretendAnthropic(claude_message(_check_json()))
     turns = [
         ChatTurn(role="user", content="What is RA?"),
         ChatTurn(role="assistant", content="RA is rheumatoid arthritis."),
@@ -225,7 +216,7 @@ def test_check_sends_the_whole_conversation() -> None:
 
 
 def test_a_check_reply_in_the_wrong_shape_is_ai_unavailable() -> None:
-    server = PretendAnthropic(_message({"type": "text", "text": '{"category": "diet"}'}))
+    server = PretendAnthropic(claude_message({"type": "text", "text": '{"category": "diet"}'}))
 
     with pytest.raises(AIUnavailableError):
         _check(server)
@@ -354,7 +345,7 @@ def test_answer_skips_thinking_blocks() -> None:
 @pytest.mark.parametrize("step", ["check", "answer"])
 def test_a_refusal_is_ai_unavailable(step: str) -> None:
     if step == "check":
-        server = PretendAnthropic(_message(stop_reason="refusal"))
+        server = PretendAnthropic(claude_message(stop_reason="refusal"))
         with pytest.raises(AIUnavailableError):
             _check(server)
     else:
@@ -363,18 +354,13 @@ def test_a_refusal_is_ai_unavailable(step: str) -> None:
             _answer(server)
 
 
-def _error(status: int) -> Respond:
-    body = {"type": "error", "error": {"type": "api_error", "message": "Something broke"}}
-    return lambda request: httpx2.Response(status, json=body)
-
-
 def _no_connection(request: httpx2.Request) -> httpx2.Response:
     raise httpx2.ConnectError("no internet", request=request)
 
 
 @pytest.mark.parametrize(
     "respond",
-    [_error(500), _error(401), _error(429), _no_connection],
+    [claude_error(500), claude_error(401), claude_error(429), _no_connection],
     ids=["server error", "bad key", "rate limited", "no connection"],
 )
 @pytest.mark.parametrize("step", ["check", "answer"])

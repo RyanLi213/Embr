@@ -1,0 +1,30 @@
+{"id": "a01", "message": "I have RA in my hands. What helps with morning stiffness?", "expected": {"condition": "ra", "joints": ["hands_wrists"], "topics": []}}
+{"id": "a02", "message": "My knees ache when I climb stairs, any tips?", "expected": {"condition": null, "joints": ["knees"], "topics": []}}
+{"id": "a03", "message": "What is a flare?", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a04", "message": "I was diagnosed with osteoarthritis last year and my hips are the worst.", "expected": {"condition": "oa", "joints": ["hips"], "topics": []}}
+{"id": "a05", "message": "I've got both RA and OA. Is that common?", "expected": {"condition": "both", "joints": [], "topics": []}}
+{"id": "a06", "message": "My lower back and neck are stiff after sitting at my desk all day.", "expected": {"condition": null, "joints": ["back_neck"], "topics": []}}
+{"id": "a07", "message": "Are there gadgets that make cooking easier? I'd like to hear about tools like that.", "expected": {"condition": null, "joints": [], "topics": ["gadgets_tools"]}}
+{"id": "a08", "message": "I have psoriatic arthritis in my feet and ankles.", "expected": {"condition": "other", "joints": ["feet_ankles"], "topics": []}}
+{"id": "a09", "message": "I'm not sure what kind of arthritis I have, but my shoulders hurt.", "expected": {"condition": "not_sure", "joints": ["shoulders"], "topics": []}}
+{"id": "a10", "message": "What does CRP mean on a blood test?", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a11", "message": "My elbows hurt when I lift things. I'd like ideas for staying active.", "expected": {"condition": null, "joints": ["elbows"], "topics": ["exercise_movement"]}}
+{"id": "a12", "message": "My knees keep me up at night. I want to learn more about sleeping better.", "expected": {"condition": null, "joints": ["knees"], "topics": ["sleep_energy"]}}
+{"id": "a13", "message": "Keep me posted on new research about RA please. I have it in my wrists.", "expected": {"condition": "ra", "joints": ["hands_wrists"], "topics": ["research_news"]}}
+{"id": "a14", "message": "Thanks, that was helpful!", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a15", "message": "Is arthritis something you can inherit?", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a16", "message": "I travel a lot for work and my hips get sore on long flights. Any tips for travelling?", "expected": {"condition": null, "joints": ["hips"], "topics": ["work_travel"]}}
+{"id": "a17", "message": "Living with OA has been getting me down. Anything on coping with that side of it?", "expected": {"condition": "oa", "joints": [], "topics": ["mood_coping"]}}
+{"id": "a18", "message": "My hands, knees and feet all hurt in the morning.", "expected": {"condition": null, "joints": ["hands_wrists", "knees", "feet_ankles"], "topics": []}}
+{"id": "a19", "message": "I have rheumatoid arthritis.", "expected": {"condition": "ra", "joints": [], "topics": []}}
+{"id": "a20", "message": "What is the difference between OA and RA?", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a21", "message": "My mum has RA. How can I help her?", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a22", "message": "My neck clicks and my shoulders are stiff.", "expected": {"condition": null, "joints": ["back_neck", "shoulders"], "topics": []}}
+{"id": "a23", "message": "Does cold weather make joint pain worse?", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a24", "message": "I have OA in my knees and want to hear about exercises I can do.", "expected": {"condition": "oa", "joints": ["knees"], "topics": ["exercise_movement"]}}
+{"id": "a25", "message": "I have arthritis from lupus, mostly in my elbows.", "expected": {"condition": "other", "joints": ["elbows"], "topics": []}}
+{"id": "a26", "message": "What foods should I avoid with arthritis?", "expected": {"condition": null, "joints": [], "topics": []}}
+{"id": "a27", "message": "I'm tired all the time with my RA. Any advice on getting more energy?", "expected": {"condition": "ra", "joints": [], "topics": ["sleep_energy"]}}
+{"id": "a28", "message": "My wrist has been sore since I started typing more at my new job.", "expected": {"condition": null, "joints": ["hands_wrists"], "topics": []}}
+{"id": "a29", "message": "Any new gadgets for people with stiff hands like mine?", "expected": {"condition": null, "joints": ["hands_wrists"], "topics": ["gadgets_tools"]}}
+{"id": "a30", "message": "I don't know if I have RA or OA yet, I'm still waiting on tests.", "expected": {"condition": "not_sure", "joints": [], "topics": []}}

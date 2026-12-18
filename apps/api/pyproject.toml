@@ -47,6 +47,12 @@ select = ["E", "W", "F", "I", "B", "UP", "N", "SIM", "ASYNC", "S"]
 strict = true
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+# fastembed runs the embedding comparison's local model, and is only installed with the
+# bench dependency group, so mypy may not find it
+module = ["fastembed.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # So tests can import the benchmark code in bench/
