@@ -17,6 +17,23 @@ export type ApiAboutYou = components["schemas"]["AboutYouResponse"];
 /** What someone tells Ask Embr about themselves, as the API takes it */
 export type ApiAboutYouAnswers = components["schemas"]["AboutYouAnswers"];
 
+/** The conversation sent to Ask Embr: the turns so far, ending with the person's new question */
+export type ApiChatRequest = components["schemas"]["ChatRequest"];
+/** One message in an Ask Embr conversation, from the person (`user`) or from Ask Embr */
+export type ApiChatTurn = components["schemas"]["ChatTurn"];
+/**
+ * One event in Ask Embr's streamed reply; `type` says which. `remaining` comes first and
+ * `done` last. Written out here because the generated types can't read a stream's events.
+ */
+export type ApiChatEvent =
+  | components["schemas"]["ChatRemaining"]
+  | components["schemas"]["ChatFixed"]
+  | components["schemas"]["ChatText"]
+  | components["schemas"]["ChatSources"]
+  | components["schemas"]["ChatSuggestion"]
+  | components["schemas"]["ChatError"]
+  | components["schemas"]["ChatDone"];
+
 /** Creates a client for the Embr API that knows every endpoint and its data. */
 export function createApiClient(baseUrl: string) {
   return createClient<paths>({

@@ -410,6 +410,112 @@
           }
         ]
       }
+    },
+    "/v1/chat": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Ask Embr a question. The reply streams back as events, `remaining` first, `done` last",
+        "operationId": "chat_v1_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/ChatRemaining"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ChatFixed"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ChatText"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ChatSources"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ChatSuggestion"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ChatError"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ChatDone"
+                          }
+                        ],
+                        "discriminator": {
+                          "propertyName": "type",
+                          "mapping": {
+                            "remaining": "#/components/schemas/ChatRemaining",
+                            "fixed": "#/components/schemas/ChatFixed",
+                            "text": "#/components/schemas/ChatText",
+                            "sources": "#/components/schemas/ChatSources",
+                            "suggestion": "#/components/schemas/ChatSuggestion",
+                            "error": "#/components/schemas/ChatError",
+                            "done": "#/components/schemas/ChatDone"
+                          }
+                        },
+                        "title": "Streamitem Chat V1 Chat Post"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in token isn't valid"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -529,6 +635,279 @@
         ],
         "title": "AboutYouResponse",
         "description": "Someone's saved answers, as the API sends them back."
+      },
+      "ChatDone": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          }
+        },
+        "type": "object",
+        "title": "ChatDone",
+        "description": "Always last."
+      },
+      "ChatError": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "code": {
+            "type": "string",
+            "const": "ai_unavailable",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ChatError",
+        "description": "The AI couldn't answer (it's down, timed out, or refused)."
+      },
+      "ChatFixed": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "fixed",
+            "title": "Type",
+            "default": "fixed"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "limit",
+              "medical",
+              "emergency",
+              "crisis",
+              "off_topic",
+              "not_in_guides"
+            ],
+            "title": "Reason"
+          },
+          "retry_in_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry In Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ChatFixed",
+        "description": "A fixed, pre-written reply instead of an answer. The website shows the words for\neach reason, so the API never sends health-safety wording of its own."
+      },
+      "ChatRemaining": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "remaining",
+            "title": "Type",
+            "default": "remaining"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "left"
+        ],
+        "title": "ChatRemaining",
+        "description": "Always first: how many more questions the person can ask in the next 24 hours."
+      },
+      "ChatRequest": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Messages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ChatRequest",
+        "description": "The conversation so far, ending with the person's new question."
+      },
+      "ChatSource": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "source",
+          "url"
+        ],
+        "title": "ChatSource",
+        "description": "A page the answer came from."
+      },
+      "ChatSources": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "sources",
+            "title": "Type",
+            "default": "sources"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ChatSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "title": "ChatSources",
+        "description": "After the answer: the pages it actually used, each once, in the order first used."
+      },
+      "ChatSuggestion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "suggestion",
+            "title": "Type",
+            "default": "suggestion"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ra",
+                  "oa",
+                  "both",
+                  "other",
+                  "not_sure"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "joints": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "hands_wrists",
+                "knees",
+                "hips",
+                "back_neck",
+                "feet_ankles",
+                "shoulders",
+                "elbows"
+              ]
+            },
+            "type": "array",
+            "title": "Joints"
+          },
+          "topics": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "gadgets_tools",
+                "exercise_movement",
+                "research_news",
+                "sleep_energy",
+                "work_travel",
+                "mood_coping"
+              ]
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "condition",
+          "joints",
+          "topics"
+        ],
+        "title": "ChatSuggestion",
+        "description": "Something new the person said about themselves, that Ask Embr could remember.\nNever saved by the API: the person confirms it, then the website saves it."
+      },
+      "ChatText": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "text",
+            "title": "Type",
+            "default": "text"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ChatText",
+        "description": "The next piece of the answer, as it's written."
+      },
+      "ChatTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatTurn",
+        "description": "One message in the conversation: from the person (`user`) or from Ask Embr."
       },
       "CheckInAnswers": {
         "properties": {

@@ -1,11 +1,13 @@
 """Shared test helpers: a throwaway Postgres, made-up sign-in tokens, and the app on top."""
 
 import asyncio
+import json
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import jwt
 import pytest
 from alembic import command
@@ -82,9 +84,13 @@ def fake_clerk() -> FakeClerk:
 
 @pytest.fixture
 def client(database_url: str, fake_clerk: FakeClerk) -> Iterator[TestClient]:
-    """The real app on the test database, trusting the fake Clerk's tokens. Starts with no users."""
+    """The real app on the test database, trusting the fake Clerk's tokens. Starts with no users.
+
+    It never reads apps/api/.env, so keys kept there on a laptop (Claude's, Langfuse's)
+    are never used by tests.
+    """
     asyncio.run(run_sql(database_url, "DELETE FROM users"))
-    app = create_app(Settings(database_url=database_url, clerk_issuer=TEST_ISSUER))
+    app = create_app(Settings(_env_file=None, database_url=database_url, clerk_issuer=TEST_ISSUER))
     app.dependency_overrides[get_token_verifier] = fake_clerk.verifier
     with TestClient(app) as test_client:
         yield test_client
@@ -109,3 +115,14 @@ async def run_sql(
         rows = [tuple(row) for row in result] if result.returns_rows else []
     await engine.dispose()
     return rows
+
+
+def read_events(response: httpx2.Response) -> list[dict[str, Any]]:
+    """The events in a streamed (server-sent events) reply, in order."""
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    return [
+        json.loads(line.removeprefix("data: "))
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]

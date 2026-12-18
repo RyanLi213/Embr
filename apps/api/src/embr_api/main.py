@@ -1,5 +1,6 @@
 """Creates the FastAPI app and attaches the versioned routes."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,9 +10,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from embr_api.chat.providers import build_chat_ai
+from embr_api.chat.tracing import create_tracer_provider
 from embr_api.core.config import Settings, get_settings
 from embr_api.core.database import create_engine, create_session_factory
-from embr_api.routes import about_you, check_ins, health, me
+from embr_api.routes import about_you, chat, check_ins, health, me
 
 
 async def _refused_without_repeating_it(request: Request, error: Exception) -> JSONResponse:
@@ -37,8 +40,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Runs once at startup: open the database connection pool
         engine = create_engine(app_settings.database_url)
         app.state.session_factory = create_session_factory(engine)
+        # Ask Embr's AI: Claude and Voyage, or the fakes in fake mode
+        app.state.chat_ai = build_chat_ai(app_settings)
+        # Langfuse traces of each chat question (None, so off, when its keys aren't set)
+        tracer_provider = create_tracer_provider(app_settings)
+        app.state.tracer_provider = tracer_provider
         yield
-        # Runs once at shutdown: close it cleanly
+        # Runs once at shutdown: send any last traces, and close the pool cleanly
+        if tracer_provider is not None:
+            await asyncio.to_thread(tracer_provider.shutdown)
         await engine.dispose()
 
     app = FastAPI(title=app_settings.app_name, version=app_settings.version, lifespan=lifespan)
@@ -57,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(me.router)
     v1.include_router(about_you.router)
     v1.include_router(check_ins.router)
+    v1.include_router(chat.router)
     app.include_router(v1)
 
     return app

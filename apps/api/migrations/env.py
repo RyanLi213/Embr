@@ -14,7 +14,9 @@ from embr_api.models.base import Base
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Keep loggers that already exist working: the tests run migrations in the same
+    # process as the app, and its warnings must still be seen there
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # The tables Alembic compares against when it writes a new migration
 target_metadata = Base.metadata
