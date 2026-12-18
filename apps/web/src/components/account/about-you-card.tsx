@@ -117,8 +117,7 @@ export function AboutYouCard({ className }: { className?: string }) {
           ) : (
             <>
               <p className="mt-3 leading-[1.6] text-muted-foreground">
-                Nothing saved yet. Tell Ask Embr a little about your arthritis, so it can point you to what fits
-                you.
+                Nothing saved yet. Ask Embr will ask you a few quick questions the first time you open it.
               </p>
               <Button size="xl" className="mt-5" onClick={() => show("editing")}>
                 <Plus aria-hidden /> Add

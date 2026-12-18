@@ -12,7 +12,7 @@ import { AboutYouCard } from "./about-you-card";
 const URL_PATH = `${API_URL}/v1/me/about-you`;
 const TITLE = "What Ask Embr knows about you";
 const EMPTY =
-  "Nothing saved yet. Tell Ask Embr a little about your arthritis, so it can point you to what fits you.";
+  "Nothing saved yet. Ask Embr will ask you a few quick questions the first time you open it.";
 
 const saved: AboutYou = { condition: "both", joints: ["hands_wrists", "knees"], topics: ["research_news"] };
 

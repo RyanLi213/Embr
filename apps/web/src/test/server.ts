@@ -1,6 +1,7 @@
 import type {
   ApiAboutYou,
   ApiAboutYouAnswers,
+  ApiChatEvent,
   ApiCheckIn,
   ApiCheckInAnswers,
   ApiImportResult,
@@ -33,6 +34,68 @@ export function apiAboutYou(aboutYou: AboutYou): ApiAboutYou {
   return { ...aboutYou, updated_at: "2026-12-17T19:00:00Z" };
 }
 
+/** One event as the API streams it: a `data:` line, then a blank line */
+export function sse(event: ApiChatEvent): string {
+  return `data: ${JSON.stringify(event)}\n\n`;
+}
+
+/** A stream that hands over these pieces one by one, then ends (or breaks, with `breakWith`) */
+export function streamOf(pieces: (string | Uint8Array)[], breakWith?: Error): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let next = 0;
+  // One piece per read. A break waits a moment, like a real dropped connection: fetch reads
+  // ahead, and breaking straight away would throw away the pieces it hadn't handed over yet
+  return new ReadableStream({
+    async pull(controller) {
+      if (next < pieces.length) {
+        const piece = pieces[next++];
+        controller.enqueue(typeof piece === "string" ? encoder.encode(piece) : piece);
+      } else if (breakWith) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        controller.error(breakWith);
+      } else {
+        controller.close();
+      }
+    },
+  });
+}
+
+/** Ask Embr's streamed reply, as the API sends it */
+export function chatReply(events: ApiChatEvent[]): Response {
+  return new HttpResponse(streamOf(events.map(sse)), { headers: { "Content-Type": "text/event-stream" } });
+}
+
+/**
+ * A streamed reply the test hands over event by event: `send` one, then `end()`.
+ * Answer a request with `response()`. Lets a test look at the page between events.
+ */
+export function openChatReply() {
+  const encoder = new TextEncoder();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({
+    start(started) {
+      controller = started;
+    },
+  });
+  return {
+    response: () => new HttpResponse(stream, { headers: { "Content-Type": "text/event-stream" } }),
+    send: (event: ApiChatEvent) => controller.enqueue(encoder.encode(sse(event))),
+    end: () => controller.close(),
+  };
+}
+
+/** A whole answer, as the fake AI would give it */
+export const ANSWER_EVENTS: ApiChatEvent[] = [
+  { type: "remaining", left: 29 },
+  { type: "text", text: "From the guides: " },
+  { type: "text", text: "Warm water helps." },
+  {
+    type: "sources",
+    sources: [{ title: "Living with arthritis", source: "NIAMS", url: "https://example.org/guide" }],
+  },
+  { type: "done" },
+];
+
 /** Default fake API answers. Individual tests override them with server.use(...). */
 export const handlers = [
   http.get(`${API_URL}/v1/health/ready`, () => HttpResponse.json<HealthResponse>(healthyResponse)),
@@ -57,6 +120,8 @@ export const handlers = [
     return HttpResponse.json<ApiAboutYou>({ ...answers, updated_at: "2026-12-17T19:00:00Z" });
   }),
   http.delete(`${API_URL}/v1/me/about-you`, () => new HttpResponse(null, { status: 204 })),
+  // Ask Embr answers every question the same way
+  http.post(`${API_URL}/v1/chat`, () => chatReply(ANSWER_EVENTS)),
   // Every day moves in, with no conflicts
   http.post(`${API_URL}/v1/check-ins/import`, async ({ request }) => {
     const { check_ins } = (await request.json()) as { check_ins: { date: string }[] };

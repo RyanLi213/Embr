@@ -34,13 +34,14 @@ describe("Sidebar", () => {
     const hrefs = within(menu)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["/", "/check-in", "/calendar", "/community", "/profile"]);
+    expect(hrefs).toEqual(["/", "/check-in", "/calendar", "/ask", "/community", "/profile"]);
     expect(within(menu).getByRole("link", { current: "page" })).toHaveTextContent("Calendar");
   });
 
-  it("tells screen reader users that Community needs an account", () => {
+  it("tells screen reader users that Ask Embr and Community need an account", () => {
     render(<Sidebar />);
 
+    expect(screen.getByRole("link", { name: "Ask Embr (needs an account)" })).toHaveAttribute("href", "/ask");
     expect(
       screen.getByRole("link", { name: "Community (needs an account)" }),
     ).toBeInTheDocument();
@@ -61,6 +62,7 @@ describe("Sidebar", () => {
     expect(screen.getByText("Signed in")).toBeInTheDocument();
     expect(screen.queryByText("Guest")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Community" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ask Embr" })).toBeInTheDocument();
   });
 
   it("shows the email when the signed-in person has no name", () => {
@@ -85,5 +87,17 @@ describe("BottomNav", () => {
     render(<BottomNav />);
 
     expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Home");
+  });
+
+  it("fits Ask Embr in as a short \"Ask\", named in full for screen readers and voice control", () => {
+    browser.pathname = "/ask";
+    render(<BottomNav />);
+    const menu = screen.getByRole("navigation", { name: "Main" });
+
+    expect(within(menu).getAllByRole("link")).toHaveLength(6);
+    const ask = within(menu).getByRole("link", { name: "Ask Embr" });
+    expect(ask).toHaveTextContent(/^Ask$/);
+    expect(ask).toHaveAttribute("href", "/ask");
+    expect(ask).toHaveAttribute("aria-current", "page");
   });
 });

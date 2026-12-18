@@ -5,6 +5,7 @@ import {
   ChevronRight,
   House,
   Lock,
+  MessageCircle,
   Sparkles,
   UserRound,
   Users,
@@ -20,6 +21,8 @@ import { cn } from "@/lib/utils";
 type NavItem = {
   href: string;
   label: string;
+  /** A shorter word for the phone's bottom bar, where six items share the width. The link's name stays `label`. */
+  shortLabel?: string;
   icon: LucideIcon;
   /** Only works with an account */
   needsAccount?: boolean;
@@ -29,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: House },
   { href: "/check-in", label: "Check in", icon: Sparkles },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/ask", label: "Ask Embr", shortLabel: "Ask", icon: MessageCircle, needsAccount: true },
   { href: "/community", label: "Community", icon: Users, needsAccount: true },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
@@ -42,7 +46,7 @@ export function isCurrent(pathname: string, href: string) {
 /** The menu down the left side, on tablets and computers. */
 export function Sidebar() {
   const pathname = usePathname();
-  // Community needs an account, so it shows a lock until someone signs in
+  // Ask Embr and Community need an account, so they show a lock until someone signs in
   const signedIn = useAccount().status === "signed-in";
 
   return (
@@ -128,22 +132,25 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-50 grid h-[72px] grid-cols-5 border-t border-border bg-sidebar/95 px-1.5 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 flex h-[72px] border-t border-border bg-sidebar/95 px-1.5 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
     >
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+      {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon }) => {
         const current = isCurrent(pathname, href);
         return (
           <Link
             key={href}
             href={href}
             aria-current={current ? "page" : undefined}
+            // The full name, so screen readers and voice control ("Ask Embr") find it
+            aria-label={shortLabel ? label : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 rounded-lg text-xs font-extrabold text-muted-foreground",
+              // Six share the width equally, but none is narrower than its word ("Community" needs a little more)
+              "flex flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-extrabold whitespace-nowrap text-muted-foreground",
               current && "text-primary",
             )}
           >
             <Icon aria-hidden className="size-[21px]" />
-            {label}
+            {shortLabel ?? label}
           </Link>
         );
       })}
