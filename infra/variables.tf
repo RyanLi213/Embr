@@ -36,3 +36,9 @@ variable "alert_email" {
   type        = string
   sensitive   = true
 }
+
+variable "langfuse_project_id" {
+  description = "Langfuse's ID for Embr's project (not secret). Empty keeps Ask Embr's traces off"
+  type        = string
+  default     = ""
+}

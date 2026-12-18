@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import ColumnElement, case, delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,12 @@ from embr_api.models.library import LibraryChunk, LibraryDocument
 
 # The "each page saved once" rule in the database (migration 0004)
 _ONE_PER_URL = "library_documents_url_key"
+
+# How much closer a page counts when it's about the person's kind of arthritis, or one
+# of the joints that bother them. Small, so a page that fits still has to be about the
+# question. Starting values; the answer benchmark tunes them
+CONDITION_BOOST = 0.03
+JOINT_BOOST = 0.02
 
 
 @dataclass(frozen=True)
@@ -71,18 +77,42 @@ async def save_guide(
     chunks: Sequence[NewChunk],
     embedding_model: str,
 ) -> None:
-    """Saves the page (adding it, or updating the one with the same address) and replaces
+    """Saves one of the guide pages, with its site's name as the source (see save_page)."""
+    await save_page(
+        session,
+        url=page.url,
+        source=SOURCE_NAMES[page.site],
+        title=title,
+        content_hash=content_hash,
+        conditions=page.conditions,
+        chunks=chunks,
+        embedding_model=embedding_model,
+    )
+
+
+async def save_page(
+    session: AsyncSession,
+    *,
+    url: str,
+    source: str,
+    title: str,
+    content_hash: str,
+    conditions: Sequence[str],
+    chunks: Sequence[NewChunk],
+    embedding_model: str,
+) -> None:
+    """Saves a page (adding it, or updating the one with the same address) and replaces
     all its pieces with `chunks`. Doesn't commit: the caller does, so it's all or nothing."""
     values = {
         "kind": "guide",
-        "source": SOURCE_NAMES[page.site],
+        "source": source,
         "title": title,
         "content_hash": content_hash,
-        "conditions": list(page.conditions),
+        "conditions": list(conditions),
     }
     document_id = await session.scalar(
         insert(LibraryDocument)
-        .values(url=page.url, **values)
+        .values(url=url, **values)
         .on_conflict_do_update(constraint=_ONE_PER_URL, set_={**values, "updated_at": func.now()})
         .returning(LibraryDocument.id)
     )
@@ -112,14 +142,29 @@ async def remove_guides_except(session: AsyncSession, urls: Collection[str]) -> 
 
 
 async def search_chunks(
-    session: AsyncSession, *, embedding: Sequence[float], model: str, limit: int = 5
+    session: AsyncSession,
+    *,
+    embedding: Sequence[float],
+    model: str,
+    limit: int = 5,
+    prefer_conditions: Collection[str] = (),
+    prefer_joints: Collection[str] = (),
 ) -> list[ChunkHit]:
     """The `limit` pieces closest in meaning to `embedding`, closest first.
 
     Only pieces embedded by `model` are compared: numbers from two different models
-    don't mean the same thing.
+    don't mean the same thing. Pages tagged with one of `prefer_conditions` or
+    `prefer_joints` (the person's "about you" answers) rank a little higher; the
+    distance each hit reports stays the real one.
     """
     distance = LibraryChunk.embedding.cosine_distance(list(embedding)).label("distance")
+    rank: ColumnElement[float] = distance
+    if prefer_conditions:
+        fits = LibraryDocument.conditions.overlap(list(prefer_conditions))
+        rank = rank - case((fits, literal(CONDITION_BOOST)), else_=literal(0.0))
+    if prefer_joints:
+        fits = LibraryDocument.joints.overlap(list(prefer_joints))
+        rank = rank - case((fits, literal(JOINT_BOOST)), else_=literal(0.0))
     rows = (
         await session.execute(
             select(
@@ -133,7 +178,7 @@ async def search_chunks(
             )
             .join(LibraryDocument, LibraryDocument.id == LibraryChunk.document_id)
             .where(LibraryChunk.embedding_model == model)
-            .order_by(distance)
+            .order_by(rank)
             .limit(limit)
         )
     ).all()

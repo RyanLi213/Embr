@@ -10,6 +10,7 @@ How Embr runs online, how a change goes live, and what to do when something goes
 - [Change a setting](#change-a-setting)
 - [Change Neon's password](#change-neons-password)
 - [Loading the library](#loading-the-library)
+- [Ask Embr's keys](#ask-embrs-keys)
 - [Costs and limits](#costs-and-limits)
 - [Build it all again from nothing](#build-it-all-again-from-nothing)
 - [Problems we have hit](#problems-we-have-hit)
@@ -32,6 +33,8 @@ Browser → Website (Vercel) → API (Google Cloud Run) → Database (Neon)
 | API images | Google Artifact Registry, repository `embr` | `us-east4-docker.pkg.dev/grand-magpie-515906-i0/embr/api` | Terraform |
 
 The website only knows the API's address (`NEXT_PUBLIC_API_URL` in Vercel). Only the API knows the database's address. Browsers never see the database.
+
+Ask Embr's chat also calls Anthropic (Claude) and Voyage AI, and sends numbers-only traces to Langfuse. See [Ask Embr's keys](#ask-embrs-keys).
 
 Google Cloud project: `grand-magpie-515906-i0`. None of the names and addresses on this page are secret.
 
@@ -182,6 +185,43 @@ uv run --env-file .env.production python -m embr_api.library.load_guides
 
 ---
 
+## Ask Embr's keys
+
+Ask Embr's chat (`POST /v1/chat`) needs three keys, each in its own box in Google Secret Manager:
+
+| Box | Key | What it's for |
+| --- | --- | --- |
+| `embr-anthropic-api-key` | Anthropic's | Claude runs the safety check and writes the answers |
+| `embr-voyage-api-key` | Voyage AI's | Turns each question into numbers for the library search |
+| `embr-langfuse-secret-key` | Langfuse's secret key | Numbers-only traces: time, tokens and cost for each question, never what was said |
+
+Terraform makes the boxes with a placeholder. The real keys are added by hand, so they never appear in this repo, in Terraform's state or in chat.
+
+**Until the keys are in,** the chat answers every question with `ai_unavailable` ("isn't answering right now") and tracing stays off. Nothing else breaks. Each question still counts toward the person's 30 a day.
+
+**Setting it up (once):**
+
+1. **Anthropic:** in the Claude Console, buy $5 of credits, set a monthly spend limit (for example $10), and create an API key named `embr-api`.
+2. **Voyage:** the same key used for [loading the library](#loading-the-library).
+3. **Langfuse:** in Langfuse Cloud (US region), create a project named `embr`, then create an API key pair in the project's settings. Note its secret key (`sk-lf-...`) and the project's ID.
+4. **Make the boxes:** from `infra/`, `terraform plan` (it lists 3 boxes, 3 placeholders, 3 read permissions for the API, and the API's new settings), then `terraform apply`.
+5. **Add each key:** Google Cloud console → **Secret Manager** → `embr-anthropic-api-key` → **New version** → paste the key → **Add new version**. The same for `embr-voyage-api-key` and `embr-langfuse-secret-key`. Never paste a key anywhere else.
+6. **Turn tracing on:** add `langfuse_project_id = "<the project's ID>"` to `infra/terraform.tfvars` (git ignores it; the ID isn't secret), then `terraform apply` again. Empty keeps tracing off.
+7. **Start fresh copies:** Cloud Run reads the keys when a copy of the API starts, so the next cold start picks them up. For right away: **Actions → Deploy API → Run workflow**.
+8. **Check it:** open the live API's `/docs`, click **Authorize**, and paste a sign-in token (on the live website, signed in, run `await window.Clerk.session.getToken()` in the browser console). Then send one question to `POST /v1/chat`. The reply should stream `remaining`, the answer's `text`, `sources` and `done`. In Langfuse, a trace named `chat` should appear within a minute.
+
+**Changing a key** (for example after a leak): add a new version in Secret Manager, start fresh copies (step 7), then disable the old version.
+
+**On your laptop:** the same three settings go in `apps/api/.env` (see `.env.example`). To try the chat for free with no keys, put `EMBR_AI_MODE=fake` in `apps/api/.env` and save the test page once, from `apps/api`:
+
+```
+uv run python -m embr_api.chat.fake_library
+```
+
+Fake mode answers from that one made-up page with canned replies ("dose" gets the medical reply, "weather" the off-topic one). It is refused when `EMBR_ENVIRONMENT=production`, so it can never run online.
+
+---
+
 ## Costs and limits
 
 - **Cloud Run:** free up to 2 million requests and 180,000 vCPU-seconds a month. Scales to 0 copies when unused, at most 2.
@@ -189,7 +229,9 @@ uv run --env-file .env.production python -m embr_api.library.load_guides
 - **Artifact Registry:** keeps the newest 5 images and deletes older ones, to stay inside the free 0.5 GB.
 - **Uptime check and alert:** the checks are free (about 8,600 a month; 1 million are free). The alert rule is about $0.10 US a month, plus a little for the data it reads.
 - **Budget alert:** $5 CAD a month (Google Cloud → Billing → Budgets & alerts). It warns by email; it doesn't stop anything.
-- **Voyage AI** (the library's embeddings): the first 200 million tokens are free, then $0.06 US per million for `voyage-4`. Loading all 10 guide pages uses about 11,000 tokens.
+- **Voyage AI** (the library's embeddings): the first 200 million tokens are free, then $0.06 US per million for `voyage-4`. Loading all 10 guide pages uses about 11,000 tokens; each chat question uses a few dozen.
+- **Claude (Anthropic):** Ask Embr uses Haiku 5.5, at $0.10 US per million tokens in and $0.50 per million out. A question is two calls (the safety check and the answer), roughly 3,000 tokens in and a few hundred out: a small fraction of a cent. Each person can ask 30 questions in any 24 hours. The monthly spend limit is set in the Claude Console.
+- **Langfuse:** each question sends one trace of 2 to 4 steps, on Langfuse Cloud's free plan.
 - **Free trial credits** end 2027-02-24. Upgrade to a paid billing account before then, or Google switches the API off.
 
 ---

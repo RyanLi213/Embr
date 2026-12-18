@@ -70,3 +70,10 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
     async with session_factory() as session:
         yield session
+
+
+def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
+    """FastAPI dependency: the session maker itself, for routes that stream. They open a
+    short session for each step instead of holding one open for the whole reply."""
+    session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
+    return session_factory

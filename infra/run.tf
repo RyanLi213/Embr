@@ -1,8 +1,9 @@
 # Cloud Run: runs the API's Docker image on Google's computers, at an
 # https:// address, only while someone is using it.
 
-# The API's own identity (a "service account"): it may read Neon's address
-# and nothing else, so a bug in the API can't touch anything else in Google Cloud
+# The API's own identity (a "service account"): it may read Neon's address and
+# Ask Embr's keys, and nothing else, so a bug in the API can't touch anything
+# else in Google Cloud
 resource "google_service_account" "api" {
   account_id   = "embr-api"
   display_name = "Embr API (runs on Cloud Run)"
@@ -12,6 +13,13 @@ resource "google_service_account" "api" {
 
 resource "google_secret_manager_secret_iam_member" "api_reads_database_url" {
   secret_id = google_secret_manager_secret.database_url.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.api.member
+}
+
+resource "google_secret_manager_secret_iam_member" "api_reads_ai_keys" {
+  for_each  = google_secret_manager_secret.ai
+  secret_id = each.value.id
   role      = "roles/secretmanager.secretAccessor"
   member    = google_service_account.api.member
 }
@@ -72,6 +80,40 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
       }
+
+      # Ask Embr's keys (see secrets.tf). Cloud Run reads the latest version
+      # when a copy of the API starts
+      env {
+        name = "EMBR_ANTHROPIC_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.ai["anthropic"].secret_id
+            version = "latest"
+          }
+        }
+      }
+      env {
+        name = "EMBR_VOYAGE_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.ai["voyage"].secret_id
+            version = "latest"
+          }
+        }
+      }
+      env {
+        name = "EMBR_LANGFUSE_SECRET_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.ai["langfuse"].secret_id
+            version = "latest"
+          }
+        }
+      }
+      env {
+        name  = "EMBR_LANGFUSE_PROJECT_ID"
+        value = var.langfuse_project_id
+      }
     }
   }
 
@@ -87,6 +129,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_project_service.apis,
     google_secret_manager_secret_version.placeholder,
     google_secret_manager_secret_iam_member.api_reads_database_url,
+    google_secret_manager_secret_version.ai_placeholder,
+    google_secret_manager_secret_iam_member.api_reads_ai_keys,
   ]
 }
 

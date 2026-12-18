@@ -126,6 +126,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Embr a question. The reply streams back as events, `remaining` first, `done` last */
+        post: operations["chat_v1_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -164,6 +181,142 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * ChatDone
+         * @description Always last.
+         */
+        ChatDone: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+        };
+        /**
+         * ChatError
+         * @description The AI couldn't answer (it's down, timed out, or refused).
+         */
+        ChatError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
+            /**
+             * Code
+             * @constant
+             */
+            code: "ai_unavailable";
+        };
+        /**
+         * ChatFixed
+         * @description A fixed, pre-written reply instead of an answer. The website shows the words for
+         *     each reason, so the API never sends health-safety wording of its own.
+         */
+        ChatFixed: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "fixed";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "limit" | "medical" | "emergency" | "crisis" | "off_topic" | "not_in_guides";
+            /** Retry In Hours */
+            retry_in_hours?: number | null;
+        };
+        /**
+         * ChatRemaining
+         * @description Always first: how many more questions the person can ask in the next 24 hours.
+         */
+        ChatRemaining: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "remaining";
+            /** Left */
+            left: number;
+        };
+        /**
+         * ChatRequest
+         * @description The conversation so far, ending with the person's new question.
+         */
+        ChatRequest: {
+            /** Messages */
+            messages: components["schemas"]["ChatTurn"][];
+        };
+        /**
+         * ChatSource
+         * @description A page the answer came from.
+         */
+        ChatSource: {
+            /** Title */
+            title: string;
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ChatSources
+         * @description After the answer: the pages it actually used, each once, in the order first used.
+         */
+        ChatSources: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sources";
+            /** Sources */
+            sources: components["schemas"]["ChatSource"][];
+        };
+        /**
+         * ChatSuggestion
+         * @description Something new the person said about themselves, that Ask Embr could remember.
+         *     Never saved by the API: the person confirms it, then the website saves it.
+         */
+        ChatSuggestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "suggestion";
+            /** Condition */
+            condition: ("ra" | "oa" | "both" | "other" | "not_sure") | null;
+            /** Joints */
+            joints: ("hands_wrists" | "knees" | "hips" | "back_neck" | "feet_ankles" | "shoulders" | "elbows")[];
+            /** Topics */
+            topics: ("gadgets_tools" | "exercise_movement" | "research_news" | "sleep_energy" | "work_travel" | "mood_coping")[];
+        };
+        /**
+         * ChatText
+         * @description The next piece of the answer, as it's written.
+         */
+        ChatText: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+            /** Text */
+            text: string;
+        };
+        /**
+         * ChatTurn
+         * @description One message in the conversation: from the person (`user`) or from Ask Embr.
+         */
+        ChatTurn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
         };
         /**
          * CheckInAnswers
@@ -662,6 +815,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckInImportResult"];
+                };
+            };
+            /** @description Not signed in, or the sign-in token isn't valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_v1_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Not signed in, or the sign-in token isn't valid */
