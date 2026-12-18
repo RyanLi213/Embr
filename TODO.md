@@ -3,13 +3,6 @@
 Active tasks only. Finished tasks move to `DONE.md`.
 
 - [ ] Discuss the grand vision with Lisa and Leo
-- [ ] Email the Mount Sinai team behind the wearable RA flare study
-  ("Wearable devices detect physiological changes that precede and are
-  associated with symptomatic and inflammatory rheumatoid arthritis flares",
-  Scientific Reports; preprint PMC12486041) to ask how the research is going
-  and whether flare prediction is getting close to being proven, so Embr could
-  support it later. One template with a name blank (written 2026-11-23); start
-  with the corresponding author listed under "Author information".
 - [ ] Ask the prof about getting access to the Cloudy with a Chance of Pain
   data (Dixon's team, University of Manchester). The raw data can't be
   downloaded; the data handlers must give permission, usually to an academic
@@ -23,18 +16,36 @@ Active tasks only. Finished tasks move to `DONE.md`.
 Web app only (`apps/web`). Each branch is merged into `main` through a pull
 request once CI passes.
 
-- [ ] A nicer screen for first-time visitors (from `notes.md`, 2026-11-22):
-  work on the welcome page we already have (`/welcome`)
-- [ ] Password help on sign-up (asked 2026-12-05): Ryan's password was refused
-  (found in a data breach) and he couldn't tell why until he pressed Continue.
-  Show the rules under the password field, tick each one as it's met, and say
-  plainly why a password was refused. Clerk's only rule now: at least 8
-  characters (Clerk's lowest); no uppercase, number or special-character rule,
-  and the breach check is off (2026-12-05). First see what Clerk's own form
-  already shows.
 - [ ] Swap in the new mascot once the team finishes it (the website artwork is
   a placeholder until then). Then the mascot also shows each check-in answer,
   for example a small flicker for low energy and a big bright flame for high.
+
+## Ask Embr, the AI informant (agreed 2026-12-11)
+
+Design: `docs/ai-informant-design.md` (approved 2026-12-11). Each line is one
+pull request.
+
+- [ ] Step 1, library: trusted guides, Voyage embeddings, search, and the
+  retrieval benchmark (free, in CI)
+  - [ ] Later: upgrade the retrieval test questions
+    (`apps/api/bench/data/retrieval_questions.jsonl`) with the team, who have
+    the medical knowledge. The 159 there now were drafted from the pages' own
+    words and are fairly basic. Then remake the fixture and floors (steps in
+    `docs/benchmark.md`).
+- [ ] Step 1, "about you": table, API and the Profile card
+- [ ] Step 1, the chat: the Ask Embr page, safety check, answers with
+  sources, daily limit, Langfuse
+  - [ ] Before the chat goes live, decide whether to opt out of Voyage AI
+    using Embr's data to train its models (Voyage dashboard, Organization,
+    Terms of Service, slide "Opted In" to "Opted Out"; needs the card on
+    file; can't be undone from the dashboard). If it stays on, the chat
+    notice must say "Voyage AI may use your messages to improve its models."
+- [ ] Step 1, benchmark v1: answer, safety and "about you" scores; model and
+  embedding comparisons
+- [ ] Step 2, the daily "what's new" job (Cloud Run job and scheduler)
+- [ ] Step 2, "New for you" cards in the chat, and benchmark v2
+- [ ] Step 3, the agent version of the daily job (LangGraph), scored against
+  step 2's job
 
 ## Milestone 3: privacy, consent and a smoother site (agreed 2026-11-22)
 
