@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AskScreen } from "@/components/ask/ask-screen";
 import { GuestBanner } from "@/components/check-in/guest-banner";
 import { MoveCheckInsCard } from "@/components/check-in/move-check-ins-card";
 import { CommunityLink } from "@/components/home/community-link";
@@ -125,6 +126,7 @@ describe("when Clerk never starts", () => {
   it.each([
     { name: "Profile", page: <ProfileScreen /> },
     { name: "Community", page: <CommunityScreen /> },
+    { name: "Ask Embr", page: <AskScreen /> },
   ])("$name shows grey shapes, then says so", ({ page }) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
