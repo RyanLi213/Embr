@@ -30,16 +30,16 @@ pull request.
   the medical knowledge. The 159 there now were drafted from the pages' own
   words and are fairly basic. Then remake the fixture and floors (steps in
   `docs/benchmark.md`).
-- [ ] Step 1, the Ask Embr page: the chat screen, the menu's "Ask" item, the
-  notice, the first-visit questions, the end-to-end test (plan:
-  `docs/plans/2026-12-18-ask-embr-page.md`)
-  - [ ] Before the chat goes live, decide whether to opt out of Voyage AI
-    using Embr's data to train its models (Voyage dashboard, Organization,
-    Terms of Service, slide "Opted In" to "Opted Out"; needs the card on
-    file; can't be undone from the dashboard). If it stays on, the chat
-    notice must say "Voyage AI may use your messages to improve its models."
-- [ ] Step 1, benchmark v1: answer, safety and "about you" scores; model and
-  embedding comparisons
+- [ ] Decide whether to opt out of Voyage AI using Embr's data to train its
+  models (Voyage dashboard, Organization, Terms of Service, slide "Opted In"
+  to "Opted Out"; needs the card on file; can't be undone from the
+  dashboard). If it stays on, the chat notice must say "Voyage AI may use
+  your messages to improve its models." The chat is live since PR #21
+- [ ] Step 1, benchmark v1: answer, safety and "about you" scores; embedding
+  comparison (plan: `docs/plans/2026-12-18-ask-embr-benchmark.md`). Haiku
+  only for now (decided 2026-12-18)
+  - [ ] Later: compare Sonnet 5.5 and Opus 5.5 answering, after topping up
+    Anthropic credit (about $5 to $8 a run)
 - [ ] Step 2, the daily "what's new" job (Cloud Run job and scheduler)
 - [ ] Step 2, "New for you" cards in the chat, and benchmark v2
 - [ ] Step 3, the agent version of the daily job (LangGraph), scored against
