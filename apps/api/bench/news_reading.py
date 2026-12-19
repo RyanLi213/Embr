@@ -24,9 +24,10 @@ from bench.news_labels import NewsLabel, load_labels
 from bench.runs import anthropic_client, git_commit, results_path, write_results
 from embr_api.core.config import get_settings
 from embr_api.library.extract import ExtractionError
-from embr_api.library.loader import USER_AGENT
+from embr_api.news.collect import NEWS_USER_AGENT
 from embr_api.news.extract import extract_article
-from embr_api.news.fetch import Download, DownloadRefusedError, download
+from embr_api.news.fetch import Download, DownloadRefusedError, Fetch, download
+from embr_api.news.pubmed import PAPER_PREFIX, PubMedError, fetch_abstracts
 from embr_api.news.read import ClaudeReader, NewsForm, Reader, check_form
 
 CACHE = Path(__file__).resolve().parent / "cache"
@@ -82,6 +83,34 @@ async def cached_download(url: str, download: Download, cache: Path = CACHE) -> 
     return html
 
 
+async def cached_abstract(url: str, fetch: Fetch, cache: Path = CACHE) -> str:
+    """A PubMed paper's title and abstract, from the cache or from PubMed's API (its page
+    refuses programs). Raises DownloadRefusedError when the paper has no abstract."""
+    path = cache / f"{hashlib.sha256(url.encode()).hexdigest()}.txt"
+    cached = _read_cache(path)
+    if cached is not None:
+        return cached
+    pmid = url.rstrip("/").rsplit("/", 1)[-1]
+    papers = await fetch_abstracts(fetch, [pmid])
+    if not papers or papers[0].text is None:
+        raise DownloadRefusedError("the paper has no abstract")
+    _write_cache(path, papers[0].text)
+    return papers[0].text
+
+
+async def _title_and_text(
+    url: str, download: Download, fetch: Fetch | None, cache: Path
+) -> tuple[str, str]:
+    """What the job gave Claude for this address: an abstract, or the page's article."""
+    if url.startswith(PAPER_PREFIX):
+        if fetch is None:
+            raise DownloadRefusedError("no way to ask PubMed")
+        text = await cached_abstract(url, fetch, cache)
+        return text.split("\n\n", 1)[0], text
+    article = extract_article(await cached_download(url, download, cache))
+    return article.title, article.text
+
+
 # Small files read one at a time by a script, so plain (blocking) file reads are fine
 def _read_cache(path: Path) -> str | None:
     return path.read_text(encoding="utf-8") if path.exists() else None
@@ -98,20 +127,27 @@ async def read_all(
     download: Download,
     today: dt.date,
     cache: Path = CACHE,
+    *,
+    fetch: Fetch | None = None,
 ) -> list[ReadingItem]:
+    """Re-reads every labelled item the way the job did; `fetch` asks PubMed's API."""
     items: list[ReadingItem] = []
     for label in labels:
         try:
-            article = extract_article(await cached_download(label.url, download, cache))
-        except (DownloadRefusedError, ExtractionError):
+            title, text = await _title_and_text(label.url, download, fetch, cache)
+        except (DownloadRefusedError, ExtractionError, PubMedError):
             items.append(ReadingItem(label, None, None, "dead"))
             continue
-        form, _ = await reader.read(article.title, label.url, article.text)
+        form, _ = await reader.read(title, label.url, text)
         if form is None:
             items.append(ReadingItem(label, None, None, "error"))
             continue
         # Judged on the day it came out, so the age rule never drops it
-        verdict = check_form(form, form.published_on or today)
+        verdict = check_form(
+            form,
+            form.published_on or today,
+            require_date=not label.url.startswith(PAPER_PREFIX),
+        )
         items.append(ReadingItem(label, verdict.kept, form, "read"))
     return items
 
@@ -153,8 +189,9 @@ async def _run(
     labels: Sequence[NewsLabel], today: dt.date
 ) -> list[ReadingItem]:  # pragma: no cover
     reader = ClaudeReader(anthropic_client(get_settings()), MODEL)
-    async with httpx.AsyncClient(headers={"User-Agent": USER_AGENT}) as web:
-        return await read_all(labels, reader, functools.partial(download, web), today)
+    async with httpx.AsyncClient(headers={"User-Agent": NEWS_USER_AGENT}) as web:
+        fetch = functools.partial(download, web)
+        return await read_all(labels, reader, fetch, today, fetch=fetch)
 
 
 def main() -> int:  # pragma: no cover - calls Claude, run by hand

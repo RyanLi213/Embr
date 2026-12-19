@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from bench.news_labels import ItemToLabel, NewsLabel, label_items, load_labels
 from bench.news_reading import ReadingItem, cached_download, read_all, reading_score
 from embr_api.chat.fakes import FakeReader
-from embr_api.news.fetch import DownloadRefusedError
+from embr_api.news.fetch import HTML_TYPES, DownloadRefusedError
 from embr_api.news.read import NewsForm
 
 TODAY = dt.date(2026, 12, 18)
@@ -38,7 +38,7 @@ def _form(keep: bool = True, **changes: Any) -> NewsForm:
             "keep": keep,
             "reason": "Useful.",
             "summary": "A short summary.",
-            "published_on": None,
+            "published_on": TODAY.isoformat(),
             "kind": "gadget",
             "conditions": [],
             "joints": [],
@@ -217,3 +217,73 @@ def test_reading_records_hold_no_page_text(tmp_path: Path) -> None:
     items = asyncio.run(read_all(labels, FakeReader(), download, TODAY, tmp_path / "cache"))
 
     assert "SECRET" not in json.dumps(items[0].record())
+
+
+PAPER_URL = "https://pubmed.ncbi.nlm.nih.gov/111/"
+
+
+def _pubmed(abstract: str | None) -> tuple[list[str], Any]:
+    """Plays PubMed's fetch: one paper, with `abstract` (or none). Records each request."""
+    asked: list[str] = []
+    text = f"<Abstract><AbstractText>{abstract}</AbstractText></Abstract>" if abstract else ""
+
+    async def fetch(url: str, *, kinds: frozenset[str] = HTML_TYPES) -> str:
+        asked.append(url)
+        return (
+            "<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>111</PMID><Article>"
+            f"<ArticleTitle>Walking for knees</ArticleTitle>{text}</Article></MedlineCitation>"
+            "</PubmedArticle></PubmedArticleSet>"
+        )
+
+    return asked, fetch
+
+
+async def _no_download(url: str) -> str:
+    raise AssertionError(f"PubMed's page was downloaded: {url}")
+
+
+def test_a_pubmed_paper_is_re_read_from_pubmed_s_api_not_its_page(tmp_path: Path) -> None:
+    asked, fetch = _pubmed("Walking eased knee pain.")
+    reader = FakeReader()
+
+    items = asyncio.run(
+        read_all([_label(PAPER_URL)], reader, _no_download, TODAY, tmp_path, fetch=fetch)
+    )
+
+    assert [item.outcome for item in items] == ["read"]
+    assert reader.calls == [PAPER_URL]
+    assert len(asked) == 1
+    assert "id=111" in asked[0]
+
+
+def test_a_pubmed_abstract_is_cached_like_a_page(tmp_path: Path) -> None:
+    asked, fetch = _pubmed("Walking eased knee pain.")
+
+    for _ in range(2):
+        asyncio.run(
+            read_all([_label(PAPER_URL)], FakeReader(), _no_download, TODAY, tmp_path, fetch=fetch)
+        )
+
+    assert len(asked) == 1
+
+
+def test_a_pubmed_paper_without_an_abstract_counts_as_gone(tmp_path: Path) -> None:
+    _, fetch = _pubmed(None)
+
+    items = asyncio.run(
+        read_all([_label(PAPER_URL)], FakeReader(), _no_download, TODAY, tmp_path, fetch=fetch)
+    )
+
+    assert [item.outcome for item in items] == ["dead"]
+
+
+def test_an_undated_web_page_counts_as_dropped_even_if_claude_kept_it(tmp_path: Path) -> None:
+    labels = [_label("https://a.org/guide", keep=False)]
+    reader = FakeReader({"https://a.org/guide": _form(published_on=None)})
+
+    async def download(url: str) -> str:
+        return f"<html><body><article><p>{WORDS}</p></article></body></html>"
+
+    items = asyncio.run(read_all(labels, reader, download, TODAY, tmp_path))
+
+    assert items[0].got_keep is False
