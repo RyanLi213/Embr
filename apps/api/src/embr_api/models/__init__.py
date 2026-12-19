@@ -5,6 +5,7 @@ from embr_api.models.about_you import AboutYou
 from embr_api.models.base import Base
 from embr_api.models.chat_question import ChatQuestion
 from embr_api.models.check_in import CheckIn
+from embr_api.models.collection_runs import CollectionRun
 from embr_api.models.library import LibraryChunk, LibraryDocument
 from embr_api.models.user import User
 
@@ -13,6 +14,7 @@ __all__ = [
     "Base",
     "ChatQuestion",
     "CheckIn",
+    "CollectionRun",
     "LibraryChunk",
     "LibraryDocument",
     "User",

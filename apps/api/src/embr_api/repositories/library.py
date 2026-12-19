@@ -152,10 +152,10 @@ async def search_chunks(
 ) -> list[ChunkHit]:
     """The `limit` pieces closest in meaning to `embedding`, closest first.
 
-    Only pieces embedded by `model` are compared: numbers from two different models
-    don't mean the same thing. Pages tagged with one of `prefer_conditions` or
-    `prefer_joints` (the person's "about you" answers) rank a little higher; the
-    distance each hit reports stays the real one.
+    Only guide pieces embedded by `model` are compared: numbers from two different
+    models don't mean the same thing, and news is shown as cards, never answered from.
+    Pages tagged with one of `prefer_conditions` or `prefer_joints` (the person's "about
+    you" answers) rank a little higher; the distance each hit reports stays the real one.
     """
     distance = LibraryChunk.embedding.cosine_distance(list(embedding)).label("distance")
     rank: ColumnElement[float] = distance
@@ -177,7 +177,7 @@ async def search_chunks(
                 distance,
             )
             .join(LibraryDocument, LibraryDocument.id == LibraryChunk.document_id)
-            .where(LibraryChunk.embedding_model == model)
+            .where(LibraryChunk.embedding_model == model, LibraryDocument.kind == "guide")
             .order_by(rank)
             .limit(limit)
         )
