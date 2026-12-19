@@ -45,6 +45,12 @@ pull request.
 - [ ] Step 2, one pull request (decided 2026-12-18): the daily "what's new"
   job (Cloud Run job and scheduler), the "New for you" cards in the chat, and
   benchmark v2 (plan: `docs/plans/2026-12-18-ask-embr-whats-new.md`)
+  - [ ] Fix the sources: the first real run (2026-12-18) kept 2 of 133 new
+    links, because PubMed, PMC, Medical Xpress, arthritis.org and
+    arthritis.ca block downloads. Switch research to PubMed's official
+    search API (last 7 days) and news to RSS feeds (ScienceDaily arthritis,
+    Medical Xpress, CreakyJoints); keep Claude web search only for sites that
+    allow downloads. Don't get around the blocks
   - [ ] Built on `feature/ask-embr-whats-new`; before merging: Ryan runs the
     job locally on 2 or 3 days (about $0.15 each), labels about 40 items, then
     the picks floor and benchmark v2's results go in `docs/benchmark.md`
