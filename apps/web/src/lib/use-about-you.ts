@@ -7,6 +7,7 @@ import { deleteAboutYou, loadAboutYou, saveAboutYou } from "./about-you-api";
 import { type Problem, problemOf } from "./problems";
 import { type Auth, tokenFrom } from "./query-client";
 import { useAccount } from "./use-account";
+import { newsForYouKey } from "./use-news-for-you";
 
 /** Where the "about you" answers are up to. `null` means nothing is saved yet. */
 export type AboutYouState =
@@ -63,6 +64,8 @@ export function useAboutYouActions() {
       const saved = await saveAboutYou(await tokenFrom({ userId, getToken }), answers);
       // Every screen showing them updates straight away, without loading again
       client.setQueryData<AboutYou | null>(aboutYouKey(userId ?? ""), saved);
+      // The news picked for them depends on the answers, so it loads again
+      void client.invalidateQueries({ queryKey: newsForYouKey(userId ?? "") });
     },
     [client, userId, getToken],
   );
@@ -71,6 +74,7 @@ export function useAboutYouActions() {
   const remove = useCallback(async (): Promise<void> => {
     await deleteAboutYou(await tokenFrom({ userId, getToken }));
     client.setQueryData<AboutYou | null>(aboutYouKey(userId ?? ""), null);
+    void client.invalidateQueries({ queryKey: newsForYouKey(userId ?? "") });
   }, [client, userId, getToken]);
 
   return { save, remove };

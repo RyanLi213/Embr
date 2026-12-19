@@ -6,12 +6,21 @@ import { describe, expect, it, vi } from "vitest";
 import type { AboutYou } from "@/lib/about-you";
 import { signInAs } from "@/test/clerk";
 import { renderInApp } from "@/test/render";
-import { ANSWER_EVENTS, API_URL, apiAboutYou, chatReply, openChatReply, server } from "@/test/server";
+import {
+  ANSWER_EVENTS,
+  API_URL,
+  apiAboutYou,
+  apiNewsCard,
+  chatReply,
+  openChatReply,
+  server,
+} from "@/test/server";
 
 import { AskChat } from "./ask-chat";
 
 const CHAT = `${API_URL}/v1/chat`;
 const ABOUT_YOU = `${API_URL}/v1/me/about-you`;
+const NEWS = `${API_URL}/v1/news/for-you`;
 const SAVED_LINE = "Saved. You can change or delete this on your Profile page any time.";
 const AI_DOWN = "Ask Embr isn’t answering right now. Please try again in a few minutes.";
 
@@ -153,6 +162,90 @@ describe("the first visit", () => {
     expect(screen.queryByText("Which kind of arthritis do you have?")).not.toBeInTheDocument();
     expect(screen.queryByText(/^No problem\./)).not.toBeInTheDocument();
     expect(await findShown("From the guides: Warm water helps.")).toBeInTheDocument();
+  });
+});
+
+describe("New for you", () => {
+  /** Answers each load of the picks with `reply()`, and counts the loads */
+  function newsReplies(reply: () => Response | Promise<Response>) {
+    const loads: string[] = [];
+    server.use(
+      http.get(NEWS, () => {
+        loads.push("load");
+        return reply();
+      }),
+    );
+    return loads;
+  }
+
+  const cards = () => screen.queryByRole("region", { name: "New for you" });
+
+  it("shows nothing while the picks load", () => {
+    newsReplies(() => new Promise<Response>(() => {}));
+    setUp();
+
+    expect(cards()).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "What exercises are good for sore knees?" })).toBeInTheDocument();
+  });
+
+  it("shows nothing when the picks can't load, and the chat still works", async () => {
+    const loads = newsReplies(() => new HttpResponse(null, { status: 500 }));
+    setUp();
+    await waitFor(() => expect(loads.length).toBeGreaterThan(0));
+
+    ask("What helps stiff hands?");
+
+    expect(await findShown("From the guides: Warm water helps.")).toBeInTheDocument();
+    expect(cards()).not.toBeInTheDocument();
+  });
+
+  it("shows nothing when nothing matches", async () => {
+    const loads = newsReplies(() => HttpResponse.json([]));
+    setUp();
+    await waitFor(() => expect(loads).toHaveLength(1));
+
+    expect(cards()).not.toBeInTheDocument();
+  });
+
+  it("shows the cards between the greeting and the questions to start with", async () => {
+    newsReplies(() => HttpResponse.json([apiNewsCard()]));
+    setUp();
+
+    const section = await screen.findByRole("region", { name: "New for you" });
+    expect(within(section).getByRole("link", { name: "A new jar opener (opens in a new tab)" })).toBeInTheDocument();
+    const greetingLine = screen.getByText(/^Hi Alex\. Ask me anything/);
+    const questions = screen.getByRole("list", { name: "Questions to start with" });
+    expect(greetingLine.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.compareDocumentPosition(questions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the cards away after a question, and brings the same ones back on New chat", async () => {
+    const loads = newsReplies(() => HttpResponse.json([apiNewsCard()]));
+    setUp();
+    await screen.findByRole("region", { name: "New for you" });
+
+    ask("What helps stiff hands?");
+    await findShown("From the guides: Warm water helps.");
+    expect(cards()).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+
+    expect(cards()).toBeInTheDocument();
+    expect(loads).toHaveLength(1);
+  });
+
+  it("loads the picks again once the first-visit answers are saved", async () => {
+    const loads = newsReplies(() => HttpResponse.json(loads.length > 1 ? [apiNewsCard()] : []));
+    setUp(null);
+    await waitFor(() => expect(loads).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Osteoarthritis (OA)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("region", { name: "New for you" })).toBeInTheDocument();
+    expect(loads).toHaveLength(2);
   });
 });
 

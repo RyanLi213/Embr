@@ -9,12 +9,14 @@ import type { AboutYou } from "@/lib/about-you";
 import { greeting, suggestedQuestions } from "@/lib/chat";
 import { useAccount } from "@/lib/use-account";
 import { useAskEmbr } from "@/lib/use-ask-embr";
+import { useNewsForYou } from "@/lib/use-news-for-you";
 
 import { AiNotice } from "./ai-notice";
 import { Conversation, SAVED_LINE } from "./conversation";
 import { EmbrSays } from "./embr-says";
 import { FirstVisit } from "./first-visit";
 import { MessageBox } from "./message-box";
+import { NewForYou } from "./new-for-you";
 
 /** Where the chat starts: the first-visit questions, or a hello */
 type Start = "questions" | "saved" | "skipped" | "hello";
@@ -28,6 +30,7 @@ export function AskChat({ aboutYou }: { aboutYou: AboutYou | null }) {
   const account = useAccount();
   const name = account.status === "signed-in" ? account.name : null;
   const chat = useAskEmbr();
+  const news = useNewsForYou();
   const [start, setStart] = useState<Start>(aboutYou ? "hello" : "questions");
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -86,6 +89,7 @@ export function AskChat({ aboutYou }: { aboutYou: AboutYou | null }) {
               </EmbrSays>
             )
           )}
+          {start !== "questions" && empty && news.status === "ready" && <NewForYou picks={news.picks} />}
           {start !== "questions" && empty && (
             <ul aria-label="Questions to start with" className="grid gap-2.5 pl-[42px] sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
               {suggestedQuestions(aboutYou).map((question) => (
