@@ -151,3 +151,32 @@ def test_a_page_cannot_close_the_page_tags_early() -> None:
     assert content.count("<page>") == 1
     assert content.count("</page>") == 1
     assert content.endswith("</page>")
+
+
+def test_the_reader_is_told_a_page_listing_several_articles_is_always_dropped() -> None:
+    # The first real run kept a ScienceDaily page of headlines as "marginal"
+    assert "listing several articles or headlines" in READ_SYSTEM
+    assert "always dropped" in READ_SYSTEM
+
+
+def test_the_reader_knows_it_may_get_a_research_abstract() -> None:
+    assert "research abstract" in READ_SYSTEM
+
+
+def test_an_undated_page_is_dropped_when_a_date_is_required() -> None:
+    # The second real run kept guide pages with no date, which the age rule can't judge
+    verdict = check_form(_form(published_on=None), TODAY, require_date=True)
+
+    assert (verdict.kept, verdict.reason) == (False, "no date, so it can't count as new")
+
+
+def test_a_dated_page_passes_when_a_date_is_required() -> None:
+    assert check_form(_form(published_on="2026-12-17"), TODAY, require_date=True).kept is True
+
+
+def test_a_cure_claim_is_still_the_reason_when_an_undated_page_claims_one() -> None:
+    form = _form(published_on=None, claims_cure_or_treatment_change=True)
+
+    assert (
+        check_form(form, TODAY, require_date=True).reason == "claims a cure or a treatment change"
+    )

@@ -136,6 +136,22 @@ class FakeSearcher:
         return SearchResult(found, 1, Usage(1000, 20))
 
 
+class FakeFinder:
+    """Plays a feed or PubMed: gives `found` (and `error`, if set) on each call to `find`."""
+
+    def __init__(
+        self, found: Sequence[Found] = (), error: str | None = None, name: str = "Fake feed"
+    ) -> None:
+        self.name = name
+        self.found = list(found)
+        self.error = error
+        self.calls = 0
+
+    async def find(self, today: dt.date) -> SearchResult:
+        self.calls += 1
+        return SearchResult(self.found, 0, Usage(0, 0), self.error)
+
+
 class FakeReader:
     """Plays the reading step: keeps every page as news, summed up by its first 20 words.
 
@@ -143,8 +159,14 @@ class FakeReader:
     read address is recorded in `calls`.
     """
 
-    def __init__(self, forms: dict[str, NewsForm | None] | None = None) -> None:
+    def __init__(
+        self,
+        forms: dict[str, NewsForm | None] | None = None,
+        published_on: dt.date | None = None,
+    ) -> None:
         self.forms = forms or {}
+        # The day it reads off every page; None plays a page with no date
+        self.published_on = published_on
         self.calls: list[str] = []
 
     async def read(self, title: str, url: str, text: str) -> tuple[NewsForm | None, Usage]:
@@ -155,7 +177,7 @@ class FakeReader:
             keep=True,
             reason="The fake reader keeps everything.",
             summary=" ".join(text.split()[:20]),
-            published_on=None,
+            published_on=self.published_on,
             kind="news",
             conditions=[],
             joints=[],

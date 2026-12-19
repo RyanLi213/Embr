@@ -34,6 +34,24 @@ def test_sites_are_not_repeated() -> None:
     assert len(ALLOWED_SITES) == len(set(ALLOWED_SITES))
 
 
+def test_searches_only_use_sites_that_let_programs_download_pages() -> None:
+    # PubMed, PMC, Medical Xpress, arthritis.org and arthritis.ca refused the first real
+    # run's downloads; research now comes from PubMed's API and news from feeds
+    assert ALLOWED_SITES == (
+        "niams.nih.gov",
+        "versusarthritis.org",
+        "arthritis-uk.org",
+        "creakyjoints.org",
+        "rheumatology.org",
+        "eular.org",
+        "fda.gov",
+    )
+
+
+def test_arthritis_uk_gets_its_name() -> None:
+    assert site_name("https://www.arthritis-uk.org/information-and-support/") == "Arthritis UK"
+
+
 def test_every_allowed_site_has_a_name() -> None:
     for site in ALLOWED_SITES:
         domain = site.split("/")[0]

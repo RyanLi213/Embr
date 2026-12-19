@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     daily_question_limit: int = 30
     # The daily news job stops itself once a run has cost this many US dollars
     news_run_cost_limit: float = 0.50
+    # Sent to PubMed's search API as its contact email, so NCBI can warn before blocking;
+    # blank means it isn't sent. Set in .env and terraform.tfvars, never in the repo
+    ncbi_email: str = ""
 
     # Langfuse, which shows how each chat went in numbers only (time, tokens, cost), never
     # what was said. Tracing is off unless both are set. The key is secret; the project's

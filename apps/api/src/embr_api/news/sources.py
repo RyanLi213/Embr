@@ -40,29 +40,32 @@ TOPICS: tuple[SearchTopic, ...] = (
     SearchTopic("knee and hip osteoarthritis self-management", ("exercise_movement",)),
 )
 
-# Searches only return pages from these. A domain covers its subdomains too
-# (nih.gov includes niams.nih.gov); a path limits it to that part of the site
+# Searches only return pages from these. A domain covers its subdomains too; a
+# path limits it to that part of the site. Only sites that let programs download
+# their pages: PubMed, PMC, Medical Xpress, arthritis.org and arthritis.ca refused
+# the first real run (2026-12-18), so research comes from PubMed's API
+# (news/pubmed.py) and news from feeds (news/feeds.py) instead
 ALLOWED_SITES: tuple[str, ...] = (
-    "nih.gov",
-    "arthritis.org",
-    "arthritis.ca",
+    "niams.nih.gov",
     "versusarthritis.org",
+    # Versus Arthritis's pages now redirect here
+    "arthritis-uk.org",
     "creakyjoints.org",
     "rheumatology.org",
     "eular.org",
     "fda.gov",
-    "sciencedaily.com/news/health_medicine/arthritis",
-    "medicalxpress.com",
 )
 
 # The name shown under each item, by domain. The longest match wins, so a
 # subdomain with its own name (NIAMS) beats its parent (NIH)
 SITE_NAMES: dict[str, str] = {
     "niams.nih.gov": "NIAMS",
+    "pubmed.ncbi.nlm.nih.gov": "PubMed",
     "nih.gov": "NIH",
     "arthritis.org": "Arthritis Foundation",
     "arthritis.ca": "Arthritis Society Canada",
     "versusarthritis.org": "Versus Arthritis",
+    "arthritis-uk.org": "Arthritis UK",
     "creakyjoints.org": "CreakyJoints",
     "rheumatology.org": "American College of Rheumatology",
     "eular.org": "EULAR",
