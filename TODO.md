@@ -45,16 +45,21 @@ pull request.
 - [ ] Step 2, one pull request (decided 2026-12-18): the daily "what's new"
   job (Cloud Run job and scheduler), the "New for you" cards in the chat, and
   benchmark v2 (plan: `docs/plans/2026-12-18-ask-embr-whats-new.md`)
-  - [ ] Fix the sources: the first real run (2026-12-18) kept 2 of 133 new
-    links, because PubMed, PMC, Medical Xpress, arthritis.org and
-    arthritis.ca block downloads. Switch research to PubMed's official
-    search API (last 7 days) and news to RSS feeds (ScienceDaily arthritis,
-    Medical Xpress, CreakyJoints); keep Claude web search only for sites that
-    allow downloads. Don't get around the blocks
-  - [ ] Built on `feature/ask-embr-whats-new`; before merging: Ryan runs the
-    job locally on 2 or 3 days (about $0.15 each), labels about 40 items, then
-    the picks floor and benchmark v2's results go in `docs/benchmark.md`
-  - [ ] After merging: Ryan runs `terraform apply` for the job and schedule
+  - [x] Fixed the sources (built 2026-12-18): research from PubMed's search
+    API, news from the ScienceDaily and CreakyJoints feeds, Claude web search
+    only on sites that allow downloads, and undated web pages dropped. The
+    second run kept 22 of 143 new items (about 9 with the no-date rule)
+  - [ ] Built on `feature/ask-embr-whats-new`; merges without benchmark v2's
+    results (decided 2026-12-18)
+  - [ ] After merging: Ryan puts `ncbi_email` in `infra/terraform.tfvars`,
+    runs `terraform apply` for the job and schedule, and checks the first
+    morning run
+  - [ ] Benchmark v2's labels, later with the Health Sciences teammates
+    (decided 2026-12-18): first hide the fake test item from the labelling
+    tool (only items from real runs); then label about 40 items with
+    `uv run python -m bench.news_labels` (from Ryan's local database), check
+    the drafted picks profiles, set `PICK_SHARE_FLOOR` and fill in the results
+    in `docs/benchmark.md`. Until then the picks test is skipped
 - [ ] Step 3, the agent version of the daily job (LangGraph, in our own Cloud
   Run job, decided 2026-12-18), scored against step 2's job (plan:
   `docs/plans/2026-12-18-ask-embr-agent.md`)
