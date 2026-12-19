@@ -7,3 +7,7 @@ alert_email = "you@example.com"
 # Langfuse's ID for Embr's project (in Langfuse: Settings > Project). Not
 # secret. Leave it empty to keep Ask Embr's traces off
 langfuse_project_id = ""
+
+# The contact email the daily news job sends to PubMed's search API, so NCBI
+# can warn before blocking. Private. Leave it empty to send none
+ncbi_email = ""
