@@ -12,16 +12,26 @@ from typing import Any
 import httpx2
 from anthropic import AsyncAnthropic
 
-from embr_api.chat.fakes import FakeAnswerer, FakeChecker, FakeEmbedder, fake_vector
+from embr_api.chat.fakes import (
+    FakeAnswerer,
+    FakeChecker,
+    FakeEmbedder,
+    FakeReader,
+    FakeSearcher,
+    fake_vector,
+)
 
 __all__ = [
     "FakeAnswerer",
     "FakeChecker",
     "FakeEmbedder",
+    "FakeReader",
+    "FakeSearcher",
     "PretendAnthropic",
     "Respond",
     "claude_error",
     "claude_message",
+    "in_turn",
     "fake_vector",
 ]
 
@@ -47,7 +57,9 @@ class PretendAnthropic:
         )
 
 
-def claude_message(*content: dict[str, Any], stop_reason: str = "end_turn") -> Respond:
+def claude_message(
+    *content: dict[str, Any], stop_reason: str = "end_turn", usage: dict[str, Any] | None = None
+) -> Respond:
     """A whole (not streamed) reply from Claude with these content blocks."""
     body = {
         "id": "msg_test",
@@ -57,9 +69,15 @@ def claude_message(*content: dict[str, Any], stop_reason: str = "end_turn") -> R
         "content": list(content),
         "stop_reason": stop_reason,
         "stop_sequence": None,
-        "usage": {"input_tokens": 120, "output_tokens": 30},
+        "usage": usage or {"input_tokens": 120, "output_tokens": 30},
     }
     return lambda request: httpx2.Response(200, json=body)
+
+
+def in_turn(*replies: Respond) -> Respond:
+    """Answers each request with the next of `replies`, in order."""
+    waiting = list(replies)
+    return lambda request: waiting.pop(0)(request)
 
 
 def claude_error(status: int) -> Respond:

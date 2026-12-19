@@ -4,6 +4,7 @@ test and trying the chat on a laptop make no network calls and cost nothing.
 Used when `EMBR_AI_MODE=fake`, which is never allowed online.
 """
 
+import datetime as dt
 import hashlib
 import math
 import re
@@ -13,6 +14,9 @@ from typing import Literal
 from embr_api.chat.providers import AnswerPiece, CheckResult, Mentions, Usage
 from embr_api.library.embeddings import EmbeddingBatch
 from embr_api.models.library import EMBEDDING_DIMENSIONS
+from embr_api.news.read import NewsForm
+from embr_api.news.search import Found, SearchResult
+from embr_api.news.sources import SearchTopic
 from embr_api.repositories.library import ChunkHit
 from embr_api.schemas.about_you import AboutYouAnswers, Joint
 from embr_api.schemas.chat import ChatTurn
@@ -102,3 +106,66 @@ class FakeAnswerer:
         first_sentence = chunks[0].text.split(". ")[0].rstrip(".") + "."
         yield AnswerPiece(text=first_sentence)
         yield AnswerPiece(usage=Usage(input_tokens=100, output_tokens=20))
+
+
+class FakeSearcher:
+    """Plays the web search: each topic finds one made-up page on example.org, named after it.
+
+    `results` sets what a topic (by its query) finds instead, and topics in `failing`
+    come back with an error. Every search is recorded in `calls`.
+    """
+
+    def __init__(
+        self,
+        results: dict[str, list[Found]] | None = None,
+        failing: Sequence[str] = (),
+    ) -> None:
+        self.results = results or {}
+        self.failing = set(failing)
+        self.calls: list[str] = []
+
+    async def search(
+        self, topic: SearchTopic, sites: Sequence[str], today: dt.date
+    ) -> SearchResult:
+        self.calls.append(topic.query)
+        if topic.query in self.failing:
+            return SearchResult([], 0, Usage(0, 0), "search failed (APIConnectionError)")
+        slug = "-".join(_WORD.findall(topic.query.lower()))
+        page = Found(f"https://example.org/news/{slug}", topic.query.capitalize(), None)
+        found = self.results.get(topic.query, [page])
+        return SearchResult(found, 1, Usage(1000, 20))
+
+
+class FakeReader:
+    """Plays the reading step: keeps every page as news, summed up by its first 20 words.
+
+    `forms` sets the form for an address instead (None plays a failed read). Every
+    read address is recorded in `calls`.
+    """
+
+    def __init__(self, forms: dict[str, NewsForm | None] | None = None) -> None:
+        self.forms = forms or {}
+        self.calls: list[str] = []
+
+    async def read(self, title: str, url: str, text: str) -> tuple[NewsForm | None, Usage]:
+        self.calls.append(url)
+        if url in self.forms:
+            return self.forms[url], Usage(500, 80)
+        form = NewsForm(
+            keep=True,
+            reason="The fake reader keeps everything.",
+            summary=" ".join(text.split()[:20]),
+            published_on=None,
+            kind="news",
+            conditions=[],
+            joints=[],
+            topics=[],
+            claims_cure_or_treatment_change=False,
+        )
+        return form, Usage(500, 80)
+
+
+async def fake_download(url: str) -> str:
+    """Plays downloading a news page: every address gives a short made-up article."""
+    words = " ".join(["Gentle", "news", "about", "living", "with", "arthritis."] * 20)
+    return f"<html><body><article><h1>News from {url}</h1><p>{words}</p></article></body></html>"

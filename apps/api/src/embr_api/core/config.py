@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     ai_mode: Literal["real", "fake"] = "real"
     # Questions each person may ask Ask Embr in any 24 hours
     daily_question_limit: int = 30
+    # The daily news job stops itself once a run has cost this many US dollars
+    news_run_cost_limit: float = 0.50
 
     # Langfuse, which shows how each chat went in numbers only (time, tokens, cost), never
     # what was said. Tracing is off unless both are set. The key is secret; the project's
