@@ -115,3 +115,19 @@ def test_the_test_page_command_refuses_outside_fake_mode(database_url: str) -> N
     assert result.returncode == 1
     assert "EMBR_AI_MODE=fake" in result.stderr
     assert _pages(database_url) == 0
+
+
+@pytest.mark.usefixtures("empty_library")
+def test_fake_mode_has_a_news_item_for_people_with_oa(
+    fake_mode: TestClient, fake_clerk: FakeClerk
+) -> None:
+    headers = signed_in(fake_clerk)
+    saved = fake_mode.put(
+        "/v1/me/about-you", json={"condition": "oa", "joints": [], "topics": []}, headers=headers
+    )
+    assert saved.status_code == 200
+
+    cards = fake_mode.get("/v1/news/for-you", headers=headers).json()
+
+    assert [card["url"] for card in cards] == [fake_library.TEST_NEWS_URL]
+    assert cards[0]["site"] == "Embr test page"

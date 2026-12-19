@@ -516,6 +516,39 @@
           }
         ]
       }
+    },
+    "/v1/news/for-you": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Up to 3 recent news items that fit the signed-in person's \"about you\" answers",
+        "operationId": "for_you_v1_news_for_you_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NewsCard"
+                  },
+                  "type": "array",
+                  "title": "Response For You V1 News For You Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in token isn't valid"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1213,6 +1246,48 @@
         ],
         "title": "LiveResponse",
         "description": "The API is running. Says nothing about the database."
+      },
+      "NewsCard": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site"
+          },
+          "published_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "summary",
+          "url",
+          "site",
+          "published_on"
+        ],
+        "title": "NewsCard",
+        "description": "One news item picked for the person, with what its card shows."
       },
       "UserResponse": {
         "properties": {

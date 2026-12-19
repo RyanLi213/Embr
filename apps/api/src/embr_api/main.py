@@ -14,7 +14,7 @@ from embr_api.chat.providers import build_chat_ai
 from embr_api.chat.tracing import create_tracer_provider
 from embr_api.core.config import Settings, get_settings
 from embr_api.core.database import create_engine, create_session_factory
-from embr_api.routes import about_you, chat, check_ins, health, me
+from embr_api.routes import about_you, chat, check_ins, health, me, news
 
 
 async def _refused_without_repeating_it(request: Request, error: Exception) -> JSONResponse:
@@ -68,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(about_you.router)
     v1.include_router(check_ins.router)
     v1.include_router(chat.router)
+    v1.include_router(news.router)
     app.include_router(v1)
 
     return app

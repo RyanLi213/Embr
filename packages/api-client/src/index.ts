@@ -17,6 +17,9 @@ export type ApiAboutYou = components["schemas"]["AboutYouResponse"];
 /** What someone tells Ask Embr about themselves, as the API takes it */
 export type ApiAboutYouAnswers = components["schemas"]["AboutYouAnswers"];
 
+/** One "New for you" news card, as the API sends it */
+export type ApiNewsCard = components["schemas"]["NewsCard"];
+
 /** The conversation sent to Ask Embr: the turns so far, ending with the person's new question */
 export type ApiChatRequest = components["schemas"]["ChatRequest"];
 /** One message in an Ask Embr conversation, from the person (`user`) or from Ask Embr */
