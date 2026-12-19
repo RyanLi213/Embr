@@ -21,6 +21,7 @@ from anthropic.types import Message, MessageParam
 
 from embr_api.chat.providers import Usage
 from embr_api.news.sources import SearchTopic
+from embr_api.schemas.about_you import Topic
 
 SEARCH_MAX_TOKENS = 2048
 # At most 2 searches per topic, so a day of 10 topics costs at most 20 searches ($0.20)
@@ -41,6 +42,15 @@ class Found:
     title: str
     # How old the page is, as the search says it, e.g. "December 15, 2026"; often missing
     page_age: str | None
+    # Text that came with the address (a PubMed abstract), so the page isn't downloaded
+    text: str | None = None
+    # The day it was published, when the source says so (feeds, PubMed)
+    published_on: dt.date | None = None
+    # The "about you" topics the source found it for
+    topics: tuple[Topic, ...] = ()
+    # The source only lists new items (PubMed's last 2 days), so it needs no date to count
+    # as new; anything else without a date is dropped
+    new_by_source: bool = False
 
 
 @dataclass(frozen=True)
@@ -56,6 +66,16 @@ class Searcher(Protocol):
     async def search(
         self, topic: SearchTopic, sites: Sequence[str], today: dt.date
     ) -> SearchResult: ...
+
+
+class Finder(Protocol):
+    """A source that lists new items by itself, with no search to pay for: a news feed,
+    PubMed's search API. Like a search, it never raises: failures come back in `error`."""
+
+    # Names it in the run's notes, e.g. "ScienceDaily"
+    name: str
+
+    async def find(self, today: dt.date) -> SearchResult: ...
 
 
 class ClaudeSearcher:
