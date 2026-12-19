@@ -92,6 +92,16 @@ jobs:
       - name: Deploy to Cloud Run
         run: gcloud run services update "$SERVICE" --image "$IMAGE:$TAG" --region "$REGION" --quiet
 
+      # The daily news job runs the same image. Until `terraform apply` has made the
+      # job, this is skipped with a warning on the run instead of failing the deploy
+      - name: Point the daily news job at the new image
+        run: |
+          if found="$(gcloud run jobs describe embr-collect --region "$REGION" --format='value(metadata.name)' 2>&1)"; then
+            gcloud run jobs update embr-collect --image "$IMAGE:$TAG" --region "$REGION" --quiet
+          else
+            echo "::warning::Skipped the daily news job: $found"
+          fi
+
       # /v1/health/ready answers 503 when the database is down, so --fail catches it
       - name: Check the API and its database answer
         run: |

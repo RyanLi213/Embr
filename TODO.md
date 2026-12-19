@@ -35,21 +35,33 @@ pull request.
   to "Opted Out"; needs the card on file; can't be undone from the
   dashboard). If it stays on, the chat notice must say "Voyage AI may use
   your messages to improve its models." The chat is live since PR #21
-- [ ] Step 1, benchmark v1: answer, safety and "about you" scores; embedding
-  comparison (plan: `docs/plans/2026-12-18-ask-embr-benchmark.md`). Haiku
-  only for now (decided 2026-12-18)
-  - [ ] The first real runs and their results, in a follow-up pull request
-    (decided 2026-12-18): Ryan checks every line of the two test sets, adds
-    `EMBR_ANTHROPIC_API_KEY` and `EMBR_VOYAGE_API_KEY` to `apps/api/.env`,
-    runs `uv add --group bench fastembed`, then the runs (about $0.55) and
-    his 30 hand grades (steps in `docs/benchmark.md`)
+- [ ] Benchmark v1's first real runs and their results, in a follow-up pull
+  request (decided 2026-12-18): Ryan checks every line of the two test sets,
+  adds `EMBR_ANTHROPIC_API_KEY` and `EMBR_VOYAGE_API_KEY` to `apps/api/.env`,
+  runs `uv add --group bench fastembed`, then the runs (about $0.55) and his
+  30 hand grades (steps in `docs/benchmark.md`)
   - [ ] Later: compare Sonnet 5.5 and Opus 5.5 answering, after topping up
     Anthropic credit (about $5 to $8 a run)
 - [ ] Step 2, one pull request (decided 2026-12-18): the daily "what's new"
   job (Cloud Run job and scheduler), the "New for you" cards in the chat, and
-  benchmark v2
+  benchmark v2 (plan: `docs/plans/2026-12-18-ask-embr-whats-new.md`)
+  - [x] Fixed the sources (built 2026-12-18): research from PubMed's search
+    API, news from the ScienceDaily and CreakyJoints feeds, Claude web search
+    only on sites that allow downloads, and undated web pages dropped. The
+    second run kept 22 of 143 new items (about 9 with the no-date rule)
+  - [ ] Built on `feature/ask-embr-whats-new`; merges without benchmark v2's
+    results (decided 2026-12-18)
+  - [ ] After merging: Ryan puts `ncbi_email` in `infra/terraform.tfvars`,
+    runs `terraform apply` for the job and schedule, and checks the first
+    morning run
+  - [ ] Benchmark v2's labels, later with the Health Sciences teammates
+    (decided 2026-12-18): label about 40 items with
+    `uv run python -m bench.news_labels` (from Ryan's local database), check
+    the drafted picks profiles, set `PICK_SHARE_FLOOR` and fill in the results
+    in `docs/benchmark.md`. Until then the picks test is skipped
 - [ ] Step 3, the agent version of the daily job (LangGraph, in our own Cloud
-  Run job, decided 2026-12-18), scored against step 2's job
+  Run job, decided 2026-12-18), scored against step 2's job (plan:
+  `docs/plans/2026-12-18-ask-embr-agent.md`)
 
 ## Milestone 3: privacy, consent and a smoother site (agreed 2026-11-22)
 

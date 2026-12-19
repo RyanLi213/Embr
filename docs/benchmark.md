@@ -8,6 +8,7 @@ How we measure Ask Embr's quality with numbers, so a change can be shown to make
 - [Results](#results)
 - [Changing the questions, pages or model](#changing-the-questions-pages-or-model)
 - [Benchmark v1: safety, "about you", answers and embeddings](#benchmark-v1-safety-about-you-answers-and-embeddings)
+- [Benchmark v2: the daily news](#benchmark-v2-the-daily-news)
 
 ---
 
@@ -15,7 +16,7 @@ How we measure Ask Embr's quality with numbers, so a change can be shown to make
 
 Ask Embr answers questions from a library of trusted guide pages (NIAMS and MedlinePlus). It works in two steps: **search** finds the pieces of the library closest in meaning to the question, then the AI writes an answer from them. If search brings back the wrong pieces, even a perfect AI gives a poor answer, so search is measured first, on its own.
 
-There are five benchmarks. **Retrieval** (search) runs free in CI on every pull request. The other four make up **benchmark v1** and run by hand, since they call Claude and cost a little: **safety** (does the check catch emergencies and the like), **"about you"** (does it pick out what people say about themselves), **answers** (do answers stick to the guides) and an **embedding comparison** (would a cheaper model search as well).
+There are five benchmarks. **Retrieval** (search) runs free in CI on every pull request. The other four make up **benchmark v1** and run by hand, since they call Claude and cost a little: **safety** (does the check catch emergencies and the like), **"about you"** (does it pick out what people say about themselves), **answers** (do answers stick to the guides) and an **embedding comparison** (would a cheaper model search as well). **Benchmark v2** measures the daily news job: whether it keeps the right articles and tags them right, and whether the "New for you" cards fit each person.
 
 ---
 
@@ -132,5 +133,35 @@ uv run --group bench python -m bench.embeddings
 The first command installs fastembed, which runs `bge-small` (once only, about 100 MB). Without it, the `bge-small` row is skipped.
 
 ### Benchmark v1 results
+
+Filled in after the first runs.
+
+---
+
+## Benchmark v2: the daily news
+
+The daily news job (`embr_api/news/`, see `docs/deploy.md`) keeps or drops each article it finds and tags it with conditions, joints and topics; the "New for you" cards then pick items whose tags match a person's "about you" answers. Both are checked against Ryan's own labels. All commands run from `apps/api`, on the local database only.
+
+**Where items come from.** PubMed's search API (research abstracts), the ScienceDaily and CreakyJoints feeds, and Claude's web search on sites that let programs download pages. The first real run (2026-12-18), before PubMed and the feeds were added, kept 2 of 133 new links, because most sites refused the downloads.
+
+**Labelling (once, by hand).** After a local run of the job (`uv run python -m embr_api.news.collect`, about 20 cents; run it again on another day if it gives fewer than 40 items), Ryan labels what it found:
+
+```
+uv run python -m bench.news_labels
+```
+
+For each item (kept or dropped) it shows the title, site, summary and the AI's call, then asks whether it should be kept and whether the AI's tags are right (and if not, the right ones, from the fixed lists). Each answer is saved straight away to `bench/data/news_items.jsonl`, holding only the address and the labels, never the article's text. Stopping with `q` loses nothing.
+
+**Reading score (by hand, about $0.05):**
+
+```
+uv run python -m bench.news_reading
+```
+
+Claude reads each labelled item again. The scores: **keep or drop right** (with the lists of wrongly kept and wrongly dropped items; wrongly kept matters more, since people see it) and **tags right** (three fields per item, like the "about you" score). Pages that are gone are counted apart, and so are Claude's errors. Downloaded pages, and PubMed's abstracts (fetched from its API, never its pages), are kept in `bench/cache/` (git ignores it), so every run reads the same text. The age rule is left out, since items are read again weeks later; the no-date rule stays (an undated web page counts as dropped). Results go to `bench/results/`.
+
+**Picks score (free, in CI).** `bench/data/picks.jsonl` holds about 8 sample people (their "about you" answers) and, for each, the labelled items Ryan says fit them. `tests/test_picks_benchmark.py` adds the kept labelled items to a throwaway database, runs the real "New for you" query for each person, and fails if the **share of picks that fit** drops below `PICK_SHARE_FLOOR` in `bench/picks.py` (the first run's share minus 0.05), or if anyone nothing fits is given a pick. Until the labels exist, that test is skipped.
+
+### Benchmark v2 results
 
 Filled in after the first runs.

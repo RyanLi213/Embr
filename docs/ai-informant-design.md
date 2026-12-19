@@ -1,6 +1,6 @@
 # Ask Embr: the AI informant (design)
 
-Status: approved by Ryan on 2026-12-11. Step 1's library, "about you" and chat API are built (PRs #18 to #20); the Ask Embr page is built on `feature/ask-embr-page`.
+Status: approved by Ryan on 2026-12-11. Step 1 is built: the library, "about you", the chat API, the Ask Embr page and benchmark v1's code (PRs #18 to #22). Step 2 (the daily "what's new" job, the "New for you" cards and benchmark v2) is built on `feature/ask-embr-whats-new`, waiting for its first real runs.
 
 ## In one paragraph
 
@@ -240,17 +240,24 @@ needs. An alert emails Ryan if a run fails, like the uptime check.
 
 **Steps:**
 
-1. **Search.** For each topic on a fixed list (in the repo, about 10, such as
-   "new assistive devices for arthritic hands" or "rheumatoid arthritis
-   research news"), Haiku uses Claude's web search, limited to a list of
-   allowed sites, to find items from the past 7 days.
+1. **Find.** Three kinds of source (changed 2026-12-18, after the first real
+   run kept 2 of 133 links because most sites refuse programs):
+   - **PubMed's official search API** for research: 7 searches, each giving
+     the 3 most relevant papers of the last 2 days, with their abstracts.
+   - **News feeds (RSS)** from ScienceDaily (arthritis) and CreakyJoints.
+   - **Claude's web search** for each topic on a fixed list (about 10, such as
+     "new assistive devices for arthritic hands"), limited to sites that let
+     programs download their pages.
 2. **Skip repeats.** Addresses already in the library are dropped.
-3. **Read.** Our code downloads each page (web addresses only; internal and
+3. **Read.** PubMed's abstracts are read as they come. For everything else,
+   our code downloads each page (web addresses only; internal and
    private addresses, such as Google's metadata server, are refused; size and
    time limits). Haiku reads it through half-price batch mode and fills in a
    fixed form: keep or drop, the reason, a plain summary of at most 60 words,
    the tags, and the kind (gadget, research, product, news). Anything claiming
-   a cure, or telling people to change treatment, is dropped. This step has no
+   a cure, or telling people to change treatment, is dropped, and so is a web
+   page with no date (it can't be shown as new; PubMed's papers are new by
+   their search). This step has no
    tools, so hidden instructions in a page can only affect the form, which is
    checked against its rules before saving.
 4. **Store.** Kept items go into the library as `news`: summary, tags, link,

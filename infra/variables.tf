@@ -1,5 +1,5 @@
 # Our settings, in one place. Other files use them as var.<name>.
-# None of these are secret, except alert_email, which is private.
+# None of these are secret, except alert_email and ncbi_email, which are private.
 
 variable "project_id" {
   description = "The Google Cloud project that holds everything for Embr"
@@ -41,4 +41,18 @@ variable "langfuse_project_id" {
   description = "Langfuse's ID for Embr's project (not secret). Empty keeps Ask Embr's traces off"
   type        = string
   default     = ""
+  sensitive   = true
+}
+
+variable "collect_schedule" {
+  description = "When the daily news job runs, in cron's format, Toronto time: every day at 6 in the morning"
+  type        = string
+  default     = "0 6 * * *"
+}
+
+variable "ncbi_email" {
+  description = "Contact email the daily news job sends to PubMed's search API; private, so set only in terraform.tfvars. Blank means none is sent"
+  type        = string
+  default     = ""
+  sensitive   = true
 }

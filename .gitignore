@@ -34,3 +34,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .coverage
+
+# Benchmark v2 keeps the news pages it downloads here, so reruns read the same text.
+# Other sites' articles: never committed
+apps/api/bench/cache/

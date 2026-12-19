@@ -5,6 +5,7 @@ import type {
   ApiCheckIn,
   ApiCheckInAnswers,
   ApiImportResult,
+  ApiNewsCard,
   HealthResponse,
 } from "@embr/api-client";
 import { http, HttpResponse } from "msw";
@@ -32,6 +33,18 @@ export function apiCheckIn(checkIn: CheckIn): ApiCheckIn {
 /** Someone's "about you" answers as the API would send them back. Typed, like `apiCheckIn`. */
 export function apiAboutYou(aboutYou: AboutYou): ApiAboutYou {
   return { ...aboutYou, updated_at: "2026-12-17T19:00:00Z" };
+}
+
+/** A "New for you" card as the API would send it. Typed, like `apiCheckIn`. */
+export function apiNewsCard(changes: Partial<ApiNewsCard> = {}): ApiNewsCard {
+  return {
+    title: "A new jar opener",
+    summary: "A jar opener that grips the lid for you, so it takes less hand strength.",
+    url: "https://www.arthritis.org/news/jar-opener",
+    site: "Arthritis Foundation",
+    published_on: "2026-12-17",
+    ...changes,
+  };
 }
 
 /** One event as the API streams it: a `data:` line, then a blank line */
@@ -120,6 +133,8 @@ export const handlers = [
     return HttpResponse.json<ApiAboutYou>({ ...answers, updated_at: "2026-12-17T19:00:00Z" });
   }),
   http.delete(`${API_URL}/v1/me/about-you`, () => new HttpResponse(null, { status: 204 })),
+  // No news picked for anyone yet
+  http.get(`${API_URL}/v1/news/for-you`, () => HttpResponse.json<ApiNewsCard[]>([])),
   // Ask Embr answers every question the same way
   http.post(`${API_URL}/v1/chat`, () => chatReply(ANSWER_EVENTS)),
   // Every day moves in, with no conflicts

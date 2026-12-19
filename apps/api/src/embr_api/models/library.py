@@ -1,6 +1,8 @@
 """The library Ask Embr answers from: trusted pages, and the small pieces they're cut into.
 
-`library_documents` holds one row per page (a guide now, news later).
+`library_documents` holds one row per page: a guide we picked, or news the daily
+job found. News also keeps a short summary, what kind of item it is, and whether
+it was kept and why; those are empty for guides.
 `library_chunks` holds each page's pieces, with the numbers (embedding) search
 compares: pieces whose numbers are close in meaning to a question's come first.
 """
@@ -10,7 +12,9 @@ import uuid
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -34,12 +38,22 @@ class LibraryDocument(Base):
     __table_args__ = (
         UniqueConstraint("url", name="library_documents_url_key"),
         CheckConstraint("kind IN ('guide', 'news')", name="library_documents_kind_check"),
+        CheckConstraint(
+            "news_kind IN ('gadget', 'research', 'product', 'news')",
+            name="library_documents_news_kind_check",
+        ),
+        # News always says what it is, sums itself up, and says whether it was kept and why
+        CheckConstraint(
+            "kind = 'guide' OR (summary IS NOT NULL AND news_kind IS NOT NULL"
+            " AND kept IS NOT NULL AND reason IS NOT NULL)",
+            name="library_documents_news_fields_check",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     # The page's address. Each page is saved once
     url: Mapped[str] = mapped_column(Text)
-    # "guide" (a trusted page we picked) or "news" (found by the daily job, later)
+    # "guide" (a trusted page we picked) or "news" (found by the daily job)
     kind: Mapped[str] = mapped_column(Text)
     # Who wrote it, shown as the source, e.g. "NIAMS"
     source: Mapped[str] = mapped_column(Text)
@@ -55,6 +69,20 @@ class LibraryDocument(Base):
     )
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    # News only. The day the article came out, when the page says
+    published_on: Mapped[dt.date | None] = mapped_column(Date)
+    # News only. At most 60 words written by Claude; the article itself is never saved
+    summary: Mapped[str | None] = mapped_column(Text)
+    # News only. "gadget", "research", "product" or "news"
+    news_kind: Mapped[str | None] = mapped_column(Text)
+    # News only. Whether it's shown to people; dropped items stay so they aren't read again
+    kept: Mapped[bool | None] = mapped_column(Boolean)
+    # News only. Why it was kept or dropped, in a sentence
+    reason: Mapped[str | None] = mapped_column(Text)
+    # News only. The daily run that found it. Deleting the run keeps the item
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("collection_runs.id", ondelete="SET NULL")
     )
 
 

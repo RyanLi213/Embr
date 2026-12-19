@@ -113,6 +113,15 @@ test("a signed-in person answers the first questions, then asks Ask Embr", async
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/Ask me anything about living with OA\.$/)).toBeVisible();
 
+  // Saving the answers loads the news picked for them: fake mode's test item is for OA
+  const news = page.getByRole("region", { name: "New for you" });
+  await expect(news.getByRole("link", { name: "A new jar opener (test news) (opens in a new tab)" })).toHaveAttribute(
+    "href",
+    "https://example.org/embr-test-news",
+  );
+  await expect(news.getByText("Summaries written by AI from outside articles.")).toBeVisible();
+  await expectAccessible(page);
+
   // A question the test page answers. It shares words with the page, so the fake search finds it
   const conversation = page.getByRole("list", { name: "Conversation" });
   await page.getByRole("textbox", { name: "Your question" }).fill("What helps stiff hands?");

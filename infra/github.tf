@@ -74,3 +74,18 @@ resource "google_secret_manager_secret_iam_member" "deployer_reads_database_url"
   role      = "roles/secretmanager.secretAccessor"
   member    = google_service_account.deployer.member
 }
+
+# 5: point the daily news job at each new image, and start it running as the
+# job's identity
+resource "google_cloud_run_v2_job_iam_member" "deployer_updates_collect" {
+  name     = google_cloud_run_v2_job.collect.name
+  location = google_cloud_run_v2_job.collect.location
+  role     = "roles/run.developer"
+  member   = google_service_account.deployer.member
+}
+
+resource "google_service_account_iam_member" "deployer_runs_as_collect" {
+  service_account_id = google_service_account.collect.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.deployer.member
+}
