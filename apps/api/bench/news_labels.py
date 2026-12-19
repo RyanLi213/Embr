@@ -19,8 +19,10 @@ from typing import Literal, get_args
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import make_url, select
 
+from embr_api.chat.fakes import FAKE_AGENT_FIND
 from embr_api.core.config import get_settings
 from embr_api.core.database import create_engine, create_session_factory
+from embr_api.models.agent_news import AgentNewsItem
 from embr_api.models.library import LibraryDocument
 from embr_api.schemas.about_you import Joint, Topic
 
@@ -142,7 +144,8 @@ def _ask_list(name: str, allowed: Sequence[str]) -> list[str]:
 
 
 async def _items_from_database(database_url: str) -> list[ItemToLabel]:
-    """Every news item a real run read (not the ones it couldn't download), oldest first."""
+    """Every news item a real run read (not the ones it couldn't download), oldest first,
+    then the agent's own finds that the fixed job never read (step 3)."""
     engine = create_engine(database_url)
     try:
         async with create_session_factory(engine)() as session:
@@ -156,7 +159,7 @@ async def _items_from_database(database_url: str) -> list[ItemToLabel]:
                 )
                 .order_by(LibraryDocument.created_at)
             )
-            return [
+            items = [
                 ItemToLabel(
                     url=row.url,
                     title=row.title,
@@ -170,6 +173,31 @@ async def _items_from_database(database_url: str) -> list[ItemToLabel]:
                 )
                 for row in rows
             ]
+            agent_rows = await session.scalars(
+                select(AgentNewsItem)
+                # Fake mode's made-up find, as above
+                .where(AgentNewsItem.url != FAKE_AGENT_FIND)
+                .order_by(AgentNewsItem.created_at)
+            )
+            seen = {item.url for item in items}
+            for row in agent_rows:
+                if row.url in seen:
+                    continue
+                seen.add(row.url)
+                items.append(
+                    ItemToLabel(
+                        url=row.url,
+                        title=row.title,
+                        site=row.site,
+                        summary=row.summary,
+                        kept=True,
+                        reason="Saved by the agent.",
+                        conditions=list(row.conditions),
+                        joints=list(row.joints),
+                        topics=list(row.topics),
+                    )
+                )
+            return items
     finally:
         await engine.dispose()
 
