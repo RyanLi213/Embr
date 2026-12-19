@@ -55,8 +55,7 @@ pull request.
     runs `terraform apply` for the job and schedule, and checks the first
     morning run
   - [ ] Benchmark v2's labels, later with the Health Sciences teammates
-    (decided 2026-12-18): first hide the fake test item from the labelling
-    tool (only items from real runs); then label about 40 items with
+    (decided 2026-12-18): label about 40 items with
     `uv run python -m bench.news_labels` (from Ryan's local database), check
     the drafted picks profiles, set `PICK_SHARE_FLOOR` and fill in the results
     in `docs/benchmark.md`. Until then the picks test is skipped
