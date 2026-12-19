@@ -66,6 +66,10 @@ resource "google_cloud_run_v2_job" "collect" {
           value = var.ncbi_email
         }
         env {
+          name  = "EMBR_NEWS_AGENT"
+          value = var.news_agent
+        }
+        env {
           name = "EMBR_DATABASE_URL"
           value_source {
             secret_key_ref {

@@ -56,3 +56,14 @@ variable "ncbi_email" {
   default     = ""
   sensitive   = true
 }
+
+variable "news_agent" {
+  description = "Whether the agent version of the daily news job (step 3) runs after the fixed job each morning: \"on\" or \"off\". Costs up to $0.30 a run when on"
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["on", "off"], var.news_agent)
+    error_message = "news_agent must be \"on\" or \"off\"."
+  }
+}

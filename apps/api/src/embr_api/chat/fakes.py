@@ -9,7 +9,9 @@ import hashlib
 import math
 import re
 from collections.abc import AsyncGenerator, Sequence
-from typing import Literal
+from typing import Any, Literal
+
+from anthropic.types import Message
 
 from embr_api.chat.providers import AnswerPiece, CheckResult, Mentions, Usage
 from embr_api.library.embeddings import EmbeddingBatch
@@ -191,3 +193,51 @@ async def fake_download(url: str) -> str:
     """Plays downloading a news page: every address gives a short made-up article."""
     words = " ".join(["Gentle", "news", "about", "living", "with", "arthritis."] * 20)
     return f"<html><body><article><h1>News from {url}</h1><p>{words}</p></article></body></html>"
+
+
+# The address the fake agent's feed lists, reads and saves
+FAKE_AGENT_FIND = "https://example.org/news/fake-agent-find"
+
+
+class FakeThink:
+    """Plays Claude in the agent's loop: lists the feeds, reads `url`, saves it, then
+    finishes. With `keep_going`, it never finishes (to test the limits). Counts `calls`."""
+
+    def __init__(
+        self, url: str = FAKE_AGENT_FIND, input_tokens: int = 300, keep_going: bool = False
+    ) -> None:
+        self.url = url
+        self.input_tokens = input_tokens
+        self.keep_going = keep_going
+        self.calls = 0
+
+    async def __call__(self, messages: Sequence[Any], searches_left: int) -> Message:
+        self.calls += 1
+        steps: list[tuple[str, dict[str, str]]] = [
+            ("read_feeds", {}),
+            ("read_page", {"url": self.url}),
+            ("save_item", {"url": self.url}),
+        ]
+        if self.keep_going:
+            return self._reply("check_library", {"url": self.url})
+        if self.calls <= len(steps):
+            return self._reply(*steps[self.calls - 1])
+        return Message.model_validate(
+            self._body([{"type": "text", "text": "Saved 1 item."}], "end_turn")
+        )
+
+    def _reply(self, name: str, tool_input: dict[str, str]) -> Message:
+        call = {"type": "tool_use", "id": f"toolu_{self.calls}", "name": name, "input": tool_input}
+        return Message.model_validate(self._body([call], "tool_use"))
+
+    def _body(self, content: list[dict[str, Any]], stop_reason: str) -> dict[str, Any]:
+        return {
+            "id": f"msg_fake_{self.calls}",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-haiku-5-5",
+            "content": content,
+            "stop_reason": stop_reason,
+            "stop_sequence": None,
+            "usage": {"input_tokens": self.input_tokens, "output_tokens": 40},
+        }

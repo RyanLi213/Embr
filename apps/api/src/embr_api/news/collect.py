@@ -14,7 +14,6 @@ Logs say counts and kinds of failure only, never what a page says.
 import asyncio
 import datetime as dt
 import functools
-import hashlib
 import logging
 import uuid
 from collections.abc import Sequence
@@ -29,14 +28,12 @@ from embr_api.chat.providers import Usage
 from embr_api.chat.tracing import PRICES
 from embr_api.core.config import Settings, get_settings
 from embr_api.core.database import create_engine, create_session_factory
-from embr_api.library.extract import ExtractionError
-from embr_api.models.about_you import TOPICS as TOPIC_ORDER
-from embr_api.news.extract import extract_article
+from embr_api.news.agent.job import AgentParts, real_agent_parts, run_agent_job
 from embr_api.news.feeds import FEEDS, FeedFinder
-from embr_api.news.fetch import Download, DownloadRefusedError, Fetch, download
+from embr_api.news.fetch import Download, Fetch, download
 from embr_api.news.pubmed import PubMedFinder
-from embr_api.news.read import Reader, check_form
-from embr_api.news.search import Finder, Found, Searcher
+from embr_api.news.read import Reader, Unreadable, read_found
+from embr_api.news.search import SEARCH_FEE_DOLLARS, Finder, Found, Searcher
 from embr_api.news.sources import ALLOWED_SITES, TOPICS, SearchTopic, site_name
 from embr_api.repositories.news import (
     RunCounts,
@@ -51,8 +48,6 @@ logger = logging.getLogger(__name__)
 
 # Who the job says it is to every site it downloads from (Ryan's choice, 2026-12-18)
 NEWS_USER_AGENT = "EmbrNewsBot/1.0 (+https://embr-lovat.vercel.app)"
-# Claude's web search costs $10 per 1,000 searches
-SEARCH_FEE_DOLLARS = 0.01
 # The model used for the cost: both steps run on Haiku
 PRICED_MODEL = "claude-haiku-5-5"
 
@@ -81,6 +76,7 @@ async def collect(
     async with session_factory() as session:
         run_id = await start_run(session, "fixed")
         await session.commit()
+    counts.run_id = run_id
 
     candidates: dict[str, _Candidate] = {}
     for finder in finders:
@@ -151,52 +147,31 @@ async def _read_and_save(
     today: dt.date,
     counts: RunCounts,
 ) -> bool:
-    """Downloads, reads and saves one new address. False when Claude couldn't read it:
-    then nothing is saved, so it's tried again on the next run."""
+    """Reads and saves one new address. False when Claude couldn't read it: then nothing
+    is saved, so it's tried again on the next run."""
     found = candidate.found
     url, site = found.url, site_name(found.url)
-    if found.text is not None:
-        title, text = found.title, found.text
-    else:
-        try:
-            article = extract_article(await download(url))
-        except (DownloadRefusedError, ExtractionError) as error:
-            reason = (
-                "couldn't download"
-                if isinstance(error, DownloadRefusedError)
-                else "couldn't read the page"
-            )
-            await save_dropped(
-                session, run_id=run_id, url=url, title=found.title, site=site, reason=reason
-            )
-            counts.dropped += 1
-            return True
-        title, text = article.title or found.title, article.text
+    outcome = await read_found(found, reader, download, today, candidate.topics)
+    _add_cost(counts, outcome.usage)
+    if isinstance(outcome, Unreadable):
+        if outcome.retry:
+            return False
+        await save_dropped(
+            session, run_id=run_id, url=url, title=found.title, site=site, reason=outcome.reason
+        )
+        counts.dropped += 1
+        return True
 
-    form, usage = await reader.read(title, url, text)
-    _add_cost(counts, usage)
-    if form is None:
-        return False
-    # The topics it was found for count too, in the order screens list them, and a day
-    # the source gives beats the one Claude read off the page
-    topics = sorted(set(form.topics) | candidate.topics, key=TOPIC_ORDER.index)
-    published_on = found.published_on or form.published_on
-    verdict = check_form(
-        form.model_copy(update={"topics": topics, "published_on": published_on}),
-        today,
-        require_date=not found.new_by_source,
-    )
-    page_hash = hashlib.sha256(text.encode()).hexdigest()
     await save_news(
         session,
         run_id=run_id,
         url=url,
-        title=title,
+        title=outcome.title,
         site=site,
-        verdict=verdict,
-        page_hash=page_hash,
+        verdict=outcome.verdict,
+        page_hash=outcome.page_hash,
     )
-    if verdict.kept:
+    if outcome.verdict.kept:
         counts.kept += 1
     else:
         counts.dropped += 1
@@ -232,29 +207,51 @@ async def run_job(
     *,
     topics: Sequence[SearchTopic] = TOPICS,
     finders: Sequence[Finder] = (),
+    agent: AgentParts | None = None,
 ) -> int:
-    """Runs the job. 0 when it ran; 1 when no topic could be searched or the database failed."""
+    """Runs the job, then the agent when it's switched on. 0 when the fixed job ran; 1
+    when no topic could be searched or the database failed. The agent never changes it."""
     engine = create_engine(settings.database_url)
     try:
-        counts = await collect(
-            create_session_factory(engine),
-            searcher,
-            reader,
-            download,
-            today,
-            topics=topics,
-            cost_limit=settings.news_run_cost_limit,
-            finders=finders,
-        )
-    except (SQLAlchemyError, OSError) as error:
-        logger.error("News run failed: the database didn't answer (%s)", type(error).__name__)
-        return 1
+        sessions = create_session_factory(engine)
+        try:
+            counts = await collect(
+                sessions,
+                searcher,
+                reader,
+                download,
+                today,
+                topics=topics,
+                cost_limit=settings.news_run_cost_limit,
+                finders=finders,
+            )
+        except (SQLAlchemyError, OSError) as error:
+            logger.error("News run failed: the database didn't answer (%s)", type(error).__name__)
+            return 1
+        if counts.searches == 0:
+            logger.error("News run failed: no topic could be searched")
+            return 1
+        if agent is not None and settings.news_agent == "on":
+            await _run_agent(sessions, agent, reader, download, today, counts.run_id)
+        return 0
     finally:
         await engine.dispose()
-    if counts.searches == 0:
-        logger.error("News run failed: no topic could be searched")
-        return 1
-    return 0
+
+
+async def _run_agent(
+    sessions: async_sessionmaker[AsyncSession],
+    agent: AgentParts,
+    reader: Reader,
+    download: Download,
+    today: dt.date,
+    fixed_run_id: uuid.UUID | None,
+) -> None:
+    """The agent's run. Anything going wrong is logged by its kind only, and doesn't fail
+    the job: a failed job would run again and pay for the fixed job twice."""
+    try:
+        await run_agent_job(sessions, agent, reader, download, today, fixed_run_id=fixed_run_id)
+    except Exception as error:
+        logger.error("Agent run failed (%s)", type(error).__name__)
 
 
 def main() -> int:
@@ -268,10 +265,25 @@ def main() -> int:
     # UTC's day: the job runs at 6 in the morning in Toronto, when UTC is on the same day
     today = dt.datetime.now(dt.UTC).date()
     if settings.ai_mode == "fake":
-        from embr_api.chat.fakes import FakeReader, FakeSearcher, fake_download
+        from embr_api.chat.fakes import (
+            FAKE_AGENT_FIND,
+            FakeFinder,
+            FakeReader,
+            FakeSearcher,
+            FakeThink,
+            fake_download,
+        )
 
         reader = FakeReader(published_on=today)
-        return asyncio.run(run_job(settings, FakeSearcher(), reader, fake_download, today))
+        find = Found(FAKE_AGENT_FIND, "A find by the fake agent", None, published_on=today)
+        agent = AgentParts(
+            FakeThink(),
+            [FakeFinder([find], name="Fake feed")],
+            lambda term: FakeFinder(name="PubMed"),
+        )
+        return asyncio.run(
+            run_job(settings, FakeSearcher(), reader, fake_download, today, agent=agent)
+        )
     if settings.anthropic_api_key is None:
         print("EMBR_ANTHROPIC_API_KEY isn't set. Add it to apps/api/.env first.")
         return 2
@@ -298,6 +310,7 @@ async def _run_real(settings: Settings, api_key: str, today: dt.date) -> int:
             fetch,
             today,
             finders=real_finders(fetch, settings),
+            agent=real_agent_parts(claude, fetch, settings),
         )
 
 
