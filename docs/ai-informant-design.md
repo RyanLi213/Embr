@@ -1,6 +1,6 @@
 # Ask Embr: the AI informant (design)
 
-Status: approved by Ryan on 2026-12-11. Step 1's library, "about you" and chat API are built (PRs #18 to #20); the Ask Embr page is built on `feature/ask-embr-page`.
+Status: approved by Ryan on 2026-12-11. Step 1 is built: the library, "about you", the chat API, the Ask Embr page and benchmark v1's code (PRs #18 to #22). Step 2 (the daily "what's new" job, the "New for you" cards and benchmark v2) is built on `feature/ask-embr-whats-new`, waiting for its first real runs.
 
 ## In one paragraph
 

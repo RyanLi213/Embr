@@ -11,6 +11,7 @@ How Embr runs online, how a change goes live, and what to do when something goes
 - [Change Neon's password](#change-neons-password)
 - [Loading the library](#loading-the-library)
 - [Ask Embr's keys](#ask-embrs-keys)
+- [The daily news job](#the-daily-news-job)
 - [Costs and limits](#costs-and-limits)
 - [Build it all again from nothing](#build-it-all-again-from-nothing)
 - [Problems we have hit](#problems-we-have-hit)
@@ -30,6 +31,7 @@ Browser → Website (Vercel) → API (Google Cloud Run) → Database (Neon)
 | Website (`apps/web`) | Vercel, project `embr` | https://embr-lovat.vercel.app | Vercel's dashboard |
 | API (`apps/api`) | Google Cloud Run, service `embr-api`, region `us-east4` (N. Virginia) | https://embr-api-ofe5jagaaq-uk.a.run.app | Terraform (`infra/`) |
 | Database | Neon, project `lucky-recipe-73407544`, branch `production` (AWS US East 1) | in Google Secret Manager, never in code | Neon's dashboard |
+| Daily news job (`apps/api`, `embr_api.news.collect`) | Google Cloud Run job `embr-collect`, started by Cloud Scheduler `embr-collect-daily` at 6 a.m. Toronto time | none (it isn't called from outside) | Terraform (`infra/collect.tf`) |
 | API images | Google Artifact Registry, repository `embr` | `us-east4-docker.pkg.dev/grand-magpie-515906-i0/embr/api` | Terraform |
 
 The website only knows the API's address (`NEXT_PUBLIC_API_URL` in Vercel). Only the API knows the database's address. Browsers never see the database.
@@ -53,6 +55,7 @@ Google Cloud project: `grand-magpie-515906-i0`. None of the names and addresses 
 | Push it | Uploads the image to Artifact Registry | Cloud Run can only pull images from there |
 | Migrate | Runs `alembic upgrade head` on Neon, from the new image | The database is updated before new code needs it. Safe to repeat |
 | Deploy | Points Cloud Run at the new image | Only the image changes; Terraform's settings stay |
+| News job | Points the daily news job at the same new image | The job runs the API's code. Skipped, with a warning, until `terraform apply` has made the job |
 | Check | Calls `/v1/health/ready` and fails unless it answers 200 for production | `/ready` answers 503 when the database is down, so a deploy that can't reach Neon fails |
 
 Watch it in the repo's **Actions** tab. To run it without a new commit: **Actions → Deploy API → Run workflow** (only works on `main`).
@@ -212,13 +215,27 @@ Terraform makes the boxes with a placeholder. The real keys are added by hand, s
 
 **Changing a key** (for example after a leak): add a new version in Secret Manager, start fresh copies (step 7), then disable the old version.
 
-**On your laptop:** the same three settings go in `apps/api/.env` (see `.env.example`). To try the chat for free with no keys, put `EMBR_AI_MODE=fake` in `apps/api/.env` and save the test page once, from `apps/api`:
+**On your laptop:** the same three settings go in `apps/api/.env` (see `.env.example`). To try the chat for free with no keys, put `EMBR_AI_MODE=fake` in `apps/api/.env` and save the test page (and a test news item for people with OA) once, from `apps/api`:
 
 ```
 uv run python -m embr_api.chat.fake_library
 ```
 
 Fake mode answers from that one made-up page with canned replies ("dose" gets the medical reply, "weather" the off-topic one). It is refused when `EMBR_ENVIRONMENT=production`, so it can never run online.
+
+---
+
+## The daily news job
+
+Every morning at 6 (Toronto time) Cloud Scheduler starts the Cloud Run job `embr-collect`. It searches each topic on the trusted sites with Claude's web search, skips addresses it has read before, downloads and reads each new article, and saves it, kept or dropped, for the "New for you" cards. The topics and sites are in `apps/api/src/embr_api/news/sources.py`. Each run is one row in the `collection_runs` table, with what it found, kept and dropped, what it cost, and why it stopped early if it did.
+
+- **Run it now:** `gcloud run jobs execute embr-collect --region us-east4 --wait`
+- **Logs:** Google Cloud console → **Cloud Run** → **Jobs** → `embr-collect` → **Logs**, or `gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="embr-collect"' --limit 50 --freshness 1d`. They say counts and kinds of failure only, never what a page says.
+- **When it fails:** a run that couldn't search any topic, or couldn't reach the database, fails, is tried once more, and then emails Ryan ("Embr's daily news job failed"). Some pages being skipped doesn't count as failing.
+- **Pause it:** `gcloud scheduler jobs pause embr-collect-daily --location us-east4` (and `resume` to start again). The cards keep showing what's already saved, for up to 14 days.
+- **Cost:** the job stops itself once a run has cost 50 cents of Claude (`EMBR_NEWS_RUN_COST_LIMIT`); a normal run is about 15 cents, so about $5 a month. Searches are $10 US per 1,000 on top of tokens. The job's own running time is inside Cloud Run's free tier.
+- **Setting it up (once):** after the pull request that adds it is merged, from `infra/`: `terraform plan` (it lists the job, its identity and the scheduler's, their permissions, the scheduler, the alert and the Cloud Scheduler switch), then `terraform apply`. The job starts on the image the API runs then, and every later deploy updates it. It needs the real Anthropic key in Secret Manager, like the chat.
+- **On your laptop:** `uv run python -m embr_api.news.collect` from `apps/api` (needs `EMBR_ANTHROPIC_API_KEY` in `apps/api/.env`, and costs real money), or `EMBR_AI_MODE=fake` for a free run with made-up pages.
 
 ---
 
@@ -231,6 +248,7 @@ Fake mode answers from that one made-up page with canned replies ("dose" gets th
 - **Budget alert:** $5 CAD a month (Google Cloud → Billing → Budgets & alerts). It warns by email; it doesn't stop anything.
 - **Voyage AI** (the library's embeddings): the first 200 million tokens are free, then $0.06 US per million for `voyage-4`. Loading all 10 guide pages uses about 11,000 tokens; each chat question uses a few dozen.
 - **Claude (Anthropic):** Ask Embr uses Haiku 5.5, at $0.10 US per million tokens in and $0.50 per million out. A question is two calls (the safety check and the answer), roughly 3,000 tokens in and a few hundred out: a small fraction of a cent. Each person can ask 30 questions in any 24 hours. The monthly spend limit is set in the Claude Console.
+- **Daily news job:** at most 50 cents a run, usually about 15 (see [The daily news job](#the-daily-news-job)). The scheduler is free, and its failure alert is about $0.10 US a month.
 - **Langfuse:** each question sends one trace of 2 to 4 steps, on Langfuse Cloud's free plan.
 - **Free trial credits** end 2027-02-24. Upgrade to a paid billing account before then, or Google switches the API off.
 
