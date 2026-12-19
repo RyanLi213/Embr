@@ -227,15 +227,15 @@ Fake mode answers from that one made-up page with canned replies ("dose" gets th
 
 ## The daily news job
 
-Every morning at 6 (Toronto time) Cloud Scheduler starts the Cloud Run job `embr-collect`. It searches each topic on the trusted sites with Claude's web search, skips addresses it has read before, downloads and reads each new article, and saves it, kept or dropped, for the "New for you" cards. The topics and sites are in `apps/api/src/embr_api/news/sources.py`. Each run is one row in the `collection_runs` table, with what it found, kept and dropped, what it cost, and why it stopped early if it did.
+Every morning at 6 (Toronto time) Cloud Scheduler starts the Cloud Run job `embr-collect`. It lists new papers from PubMed's search API and new stories from two news feeds (ScienceDaily and CreakyJoints), searches each topic on the trusted sites with Claude's web search, skips addresses it has read before, reads each new item (PubMed's abstracts as they come, other pages after downloading them), and saves it, kept or dropped, for the "New for you" cards. The topics and sites are in `apps/api/src/embr_api/news/sources.py`, the feeds in `news/feeds.py` and the PubMed searches in `news/pubmed.py`. It tells every site it is `EmbrNewsBot`, and never gets around a site that refuses programs. Each run is one row in the `collection_runs` table, with what it found, kept and dropped, what it cost, and why it stopped early if it did.
 
 - **Run it now:** `gcloud run jobs execute embr-collect --region us-east4 --wait`
 - **Logs:** Google Cloud console → **Cloud Run** → **Jobs** → `embr-collect` → **Logs**, or `gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="embr-collect"' --limit 50 --freshness 1d`. They say counts and kinds of failure only, never what a page says.
 - **When it fails:** a run that couldn't search any topic, or couldn't reach the database, fails, is tried once more, and then emails Ryan ("Embr's daily news job failed"). Some pages being skipped doesn't count as failing.
 - **Pause it:** `gcloud scheduler jobs pause embr-collect-daily --location us-east4` (and `resume` to start again). The cards keep showing what's already saved, for up to 14 days.
-- **Cost:** the job stops itself once a run has cost 50 cents of Claude (`EMBR_NEWS_RUN_COST_LIMIT`); a normal run is about 15 cents, so about $5 a month. Searches are $10 US per 1,000 on top of tokens. The job's own running time is inside Cloud Run's free tier.
-- **Setting it up (once):** after the pull request that adds it is merged, from `infra/`: `terraform plan` (it lists the job, its identity and the scheduler's, their permissions, the scheduler, the alert and the Cloud Scheduler switch), then `terraform apply`. The job starts on the image the API runs then, and every later deploy updates it. It needs the real Anthropic key in Secret Manager, like the chat.
-- **On your laptop:** `uv run python -m embr_api.news.collect` from `apps/api` (needs `EMBR_ANTHROPIC_API_KEY` in `apps/api/.env`, and costs real money), or `EMBR_AI_MODE=fake` for a free run with made-up pages.
+- **Cost:** the job stops itself once a run has cost 50 cents of Claude (`EMBR_NEWS_RUN_COST_LIMIT`); a normal run is about 20 cents, so about $6 a month, almost all of it web searches ($10 US per 1,000 on top of tokens). PubMed and the feeds are free. The job's own running time is inside Cloud Run's free tier.
+- **Setting it up (once):** after the pull request that adds it is merged, from `infra/`: `terraform plan` (it lists the job, its identity and the scheduler's, their permissions, the scheduler, the alert and the Cloud Scheduler switch), then `terraform apply`. The job starts on the image the API runs then, and every later deploy updates it. It needs the real Anthropic key in Secret Manager, like the chat. Put the contact email for PubMed in `infra/terraform.tfvars` as `ncbi_email = "..."` first (private, so only there).
+- **On your laptop:** `uv run python -m embr_api.news.collect` from `apps/api` (needs `EMBR_ANTHROPIC_API_KEY` in `apps/api/.env`, and `EMBR_NCBI_EMAIL` for PubMed's contact email; costs real money), or `EMBR_AI_MODE=fake` for a free run with made-up pages.
 
 ---
 
@@ -248,7 +248,7 @@ Every morning at 6 (Toronto time) Cloud Scheduler starts the Cloud Run job `embr
 - **Budget alert:** $5 CAD a month (Google Cloud → Billing → Budgets & alerts). It warns by email; it doesn't stop anything.
 - **Voyage AI** (the library's embeddings): the first 200 million tokens are free, then $0.06 US per million for `voyage-4`. Loading all 10 guide pages uses about 11,000 tokens; each chat question uses a few dozen.
 - **Claude (Anthropic):** Ask Embr uses Haiku 5.5, at $0.10 US per million tokens in and $0.50 per million out. A question is two calls (the safety check and the answer), roughly 3,000 tokens in and a few hundred out: a small fraction of a cent. Each person can ask 30 questions in any 24 hours. The monthly spend limit is set in the Claude Console.
-- **Daily news job:** at most 50 cents a run, usually about 15 (see [The daily news job](#the-daily-news-job)). The scheduler is free, and its failure alert is about $0.10 US a month.
+- **Daily news job:** at most 50 cents a run, usually about 20 (see [The daily news job](#the-daily-news-job)). The scheduler is free, and its failure alert is about $0.10 US a month.
 - **Langfuse:** each question sends one trace of 2 to 4 steps, on Langfuse Cloud's free plan.
 - **Free trial credits** end 2027-02-24. Upgrade to a paid billing account before then, or Google switches the API off.
 

@@ -142,7 +142,9 @@ Filled in after the first runs.
 
 The daily news job (`embr_api/news/`, see `docs/deploy.md`) keeps or drops each article it finds and tags it with conditions, joints and topics; the "New for you" cards then pick items whose tags match a person's "about you" answers. Both are checked against Ryan's own labels. All commands run from `apps/api`, on the local database only.
 
-**Labelling (once, by hand).** After a few local runs of the job (`uv run python -m embr_api.news.collect`, about 15 cents each), Ryan labels what they found:
+**Where items come from.** PubMed's search API (research abstracts), the ScienceDaily and CreakyJoints feeds, and Claude's web search on sites that let programs download pages. The first real run (2026-12-18), before PubMed and the feeds were added, kept 2 of 133 new links, because most sites refused the downloads.
+
+**Labelling (once, by hand).** After a local run of the job (`uv run python -m embr_api.news.collect`, about 20 cents; run it again on another day if it gives fewer than 40 items), Ryan labels what it found:
 
 ```
 uv run python -m bench.news_labels
@@ -156,7 +158,7 @@ For each item (kept or dropped) it shows the title, site, summary and the AI's c
 uv run python -m bench.news_reading
 ```
 
-Claude reads each labelled item again. The scores: **keep or drop right** (with the lists of wrongly kept and wrongly dropped items; wrongly kept matters more, since people see it) and **tags right** (three fields per item, like the "about you" score). Pages that are gone are counted apart, and so are Claude's errors. Downloaded pages are kept in `bench/cache/` (git ignores it), so every run reads the same text. The age rule is left out, since items are read again weeks later. Results go to `bench/results/`.
+Claude reads each labelled item again. The scores: **keep or drop right** (with the lists of wrongly kept and wrongly dropped items; wrongly kept matters more, since people see it) and **tags right** (three fields per item, like the "about you" score). Pages that are gone are counted apart, and so are Claude's errors. Downloaded pages, and PubMed's abstracts (fetched from its API, never its pages), are kept in `bench/cache/` (git ignores it), so every run reads the same text. The age rule is left out, since items are read again weeks later; the no-date rule stays (an undated web page counts as dropped). Results go to `bench/results/`.
 
 **Picks score (free, in CI).** `bench/data/picks.jsonl` holds about 8 sample people (their "about you" answers) and, for each, the labelled items Ryan says fit them. `tests/test_picks_benchmark.py` adds the kept labelled items to a throwaway database, runs the real "New for you" query for each person, and fails if the **share of picks that fit** drops below `PICK_SHARE_FLOOR` in `bench/picks.py` (the first run's share minus 0.05), or if anyone nothing fits is given a pick. Until the labels exist, that test is skipped.
 

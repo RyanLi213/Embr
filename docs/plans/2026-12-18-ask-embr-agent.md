@@ -16,7 +16,8 @@
 
 ## Global Constraints
 
-- Starts only after step 2 is merged, live and has run for a few days (the comparison needs the fixed job's days).
+- Starts once step 2 is merged and its first live morning run has passed (changed 2026-12-18: the agent runs right after the fixed job each morning, so the comparison builds up day by day once both exist).
+- Decide when step 3 starts: whether the agent also gets step 2's PubMed and feed finders (`news/pubmed.py`, `news/feeds.py`) as tools, since step 2 now finds research and news through them (added 2026-12-18).
 - Model: `claude-haiku-5-5`. Per run: at most 15 searches, 40 graph steps (`recursion_limit`), $0.30; whichever comes first ends the run cleanly, with what's saved so far.
 - The agent never sees page text: its `read_page` tool returns step 2's checked form (summary, tags, keep verdict), made by the tool-less reader. Hidden instructions in a page can still only affect that form.
 - `save_item` only saves an address that `read_page` checked and kept in this run.
@@ -37,7 +38,7 @@
 
 ### Task 0: Branch
 
-- [ ] After step 2's pull request merges and has run a few days: `git checkout main && git pull && git checkout -b feature/ask-embr-agent`. Then `cd apps/api; uv add langgraph`.
+- [ ] After step 2's pull request merges and its first live run has passed: `git checkout main && git pull && git checkout -b feature/ask-embr-agent`. Then `cd apps/api; uv add langgraph`.
 
 ### Task 1: The agent's table
 
