@@ -10,7 +10,14 @@ from collections.abc import AsyncIterator, Callable
 import httpx
 import pytest
 
-from embr_api.news.fetch import MAX_BYTES, DownloadRefusedError, Resolve, download
+from embr_api.news.fetch import (
+    JSON_TYPES,
+    MAX_BYTES,
+    XML_TYPES,
+    DownloadRefusedError,
+    Resolve,
+    download,
+)
 
 PAGE = "<html><body><p>A new jar opener.</p></body></html>"
 PUBLIC = "93.184.215.14"
@@ -37,10 +44,13 @@ def _get(
     url: str,
     handler: Callable[[httpx.Request], httpx.Response] = lambda request: _html(),
     addresses: dict[str, list[str]] | None = None,
+    kinds: frozenset[str] | None = None,
 ) -> str:
     async def run() -> str:
         async with _client(handler) as client:
-            return await download(client, url, resolve=_resolver(addresses or {}))
+            if kinds is None:
+                return await download(client, url, resolve=_resolver(addresses or {}))
+            return await download(client, url, resolve=_resolver(addresses or {}), kinds=kinds)
 
     return asyncio.run(run())
 
@@ -148,6 +158,47 @@ def test_refuses_anything_but_html() -> None:
 
     with pytest.raises(DownloadRefusedError):
         _get("https://www.arthritis.org/report.pdf", handler)
+
+
+FEED = "<rss><channel><item><title>A new jar opener</title></item></channel></rss>"
+
+
+def _typed(body: str, content_type: str) -> Callable[[httpx.Request], httpx.Response]:
+    return lambda request: httpx.Response(200, text=body, headers={"content-type": content_type})
+
+
+def test_refuses_a_feed_when_a_page_is_expected() -> None:
+    with pytest.raises(DownloadRefusedError, match="not HTML"):
+        _get("https://www.sciencedaily.com/rss/a.xml", _typed(FEED, "application/rss+xml"))
+
+
+@pytest.mark.parametrize(
+    "content_type", ["application/rss+xml", "application/xml", "text/xml; charset=UTF-8"]
+)
+def test_downloads_a_feed_when_asked_for_one(content_type: str) -> None:
+    got = _get(
+        "https://www.sciencedaily.com/rss/a.xml", _typed(FEED, content_type), kinds=XML_TYPES
+    )
+    assert got == FEED
+
+
+def test_downloads_json_when_asked_for_it() -> None:
+    body = '{"esearchresult": {"idlist": ["1"]}}'
+    handler = _typed(body, "application/json; charset=UTF-8")
+    assert _get("https://eutils.ncbi.nlm.nih.gov/x", handler, kinds=JSON_TYPES) == body
+
+
+def test_refuses_a_page_when_a_feed_is_expected() -> None:
+    with pytest.raises(DownloadRefusedError, match="not a feed"):
+        _get("https://www.sciencedaily.com/rss/a.xml", kinds=XML_TYPES)
+
+
+def test_a_feed_still_cannot_redirect_inside() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/latest"})
+
+    with pytest.raises(DownloadRefusedError):
+        _get("https://www.sciencedaily.com/rss/a.xml", handler, kinds=XML_TYPES)
 
 
 def test_refuses_an_error_page() -> None:

@@ -5,18 +5,21 @@ The job runs inside Google Cloud, where some addresses lead to private things
 link, or a page it redirects to, could point there. So every address, and every
 redirect, is checked before it's opened: web addresses only (http and https),
 and the name must point only to public internet addresses. Pages are also kept
-small (2 MB), quick (10 seconds) and HTML only.
+small (2 MB), quick (10 seconds) and HTML only, unless the caller asks for a
+feed or JSON (the news feeds and PubMed's search API).
 
 Known, accepted gap at this size: the name is looked up once to check it, and
 again by httpx to connect. A site whose answer changes in between (DNS
 rebinding) could slip through. The job only follows links from a short list of
-trusted sites, and it reads nothing but HTML, so this is left for later.
+trusted sites and a few fixed feed addresses, and it reads nothing but HTML,
+feeds and JSON, so this is left for later.
 """
 
 import asyncio
 import ipaddress
 import socket
 from collections.abc import Awaitable, Callable
+from typing import Protocol
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -25,6 +28,13 @@ MAX_REDIRECTS = 3
 MAX_BYTES = 2 * 1024 * 1024
 TIMEOUT_SECONDS = 10
 HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+# News feeds (RSS) and PubMed's replies, for the callers that ask for them
+XML_TYPES = frozenset(
+    {"application/rss+xml", "application/atom+xml", "application/xml", "text/xml"}
+)
+JSON_TYPES = frozenset({"application/json"})
+# How a refusal names what was expected
+_KIND_NAMES = {HTML_TYPES: "HTML", XML_TYPES: "a feed", JSON_TYPES: "JSON"}
 # Names that lead somewhere private whatever they point to
 BLOCKED_NAMES = frozenset({"metadata.google.internal", "metadata", "localhost"})
 
@@ -34,8 +44,14 @@ Resolve = Callable[[str], Awaitable[list[str]]]
 Download = Callable[[str], Awaitable[str]]
 
 
+class Fetch(Protocol):
+    """An address to its body, of one of the given kinds: `download` with the client fixed."""
+
+    async def __call__(self, url: str, *, kinds: frozenset[str] = HTML_TYPES) -> str: ...
+
+
 class DownloadRefusedError(Exception):
-    """The page wasn't downloaded: refused for safety, too big, not HTML, or it failed."""
+    """The page wasn't downloaded: refused for safety, too big, the wrong kind, or it failed."""
 
 
 async def system_resolve(host: str) -> list[str]:
@@ -44,8 +60,15 @@ async def system_resolve(host: str) -> list[str]:
     return [str(info[4][0]) for info in found]
 
 
-async def download(client: httpx.AsyncClient, url: str, resolve: Resolve = system_resolve) -> str:
-    """Returns the page's HTML, following at most 3 redirects, each one checked first."""
+async def download(
+    client: httpx.AsyncClient,
+    url: str,
+    resolve: Resolve = system_resolve,
+    *,
+    kinds: frozenset[str] = HTML_TYPES,
+) -> str:
+    """Returns the page's HTML (or a feed or JSON, when `kinds` asks for it), following
+    at most 3 redirects, each one checked first."""
     for _ in range(MAX_REDIRECTS + 1):
         await _check_address(url, resolve)
         try:
@@ -55,7 +78,7 @@ async def download(client: httpx.AsyncClient, url: str, resolve: Resolve = syste
                 if response.is_redirect:
                     url = urljoin(url, response.headers.get("location", ""))
                     continue
-                return await _read_html(response)
+                return await _read_body(response, kinds)
         except httpx.HTTPError as error:
             raise DownloadRefusedError(f"download failed: {type(error).__name__}") from error
     raise DownloadRefusedError(f"more than {MAX_REDIRECTS} redirects")
@@ -94,12 +117,13 @@ def _is_public(address: str) -> bool:
     )
 
 
-async def _read_html(response: httpx.Response) -> str:
+async def _read_body(response: httpx.Response, kinds: frozenset[str]) -> str:
     if response.is_error:
         raise DownloadRefusedError(f"the site answered {response.status_code}")
     content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
-    if content_type not in HTML_TYPES:
-        raise DownloadRefusedError(f"not HTML: {content_type or 'no type'}")
+    if content_type not in kinds:
+        expected = _KIND_NAMES.get(kinds, "the expected kind")
+        raise DownloadRefusedError(f"not {expected}: {content_type or 'no type'}")
     declared = response.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > MAX_BYTES:
         raise DownloadRefusedError("bigger than 2 MB")
