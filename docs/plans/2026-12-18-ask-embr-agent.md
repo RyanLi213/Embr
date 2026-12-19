@@ -16,10 +16,12 @@
 
 ## Global Constraints
 
-- Starts once step 2 is merged and its first live morning run has passed (changed 2026-12-18: the agent runs right after the fixed job each morning, so the comparison builds up day by day once both exist).
-- Decide when step 3 starts: whether the agent also gets step 2's PubMed and feed finders (`news/pubmed.py`, `news/feeds.py`) as tools, since step 2 now finds research and news through them (added 2026-12-18).
-- Model: `claude-haiku-5-5`. Per run: at most 15 searches, 40 graph steps (`recursion_limit`), $0.30; whichever comes first ends the run cleanly, with what's saved so far.
-- The agent never sees page text: its `read_page` tool returns step 2's checked form (summary, tags, keep verdict), made by the tool-less reader. Hidden instructions in a page can still only affect that form.
+- Built now, without waiting for step 2's first live morning run (decided 2026-12-18): the agent is off by default and its first runs use the local database. On `feature/ask-embr-agent`, which also carries the uptime check fix.
+- The agent also gets PubMed (searched with words it picks itself) and the feeds as tools (decided 2026-12-18), so the comparison measures the agent's choices, not its sources.
+- Money: Ryan has about $4 of Anthropic credit. No real run without his OK; the first real comparison is one day (at most about $0.55), more only if he says so.
+- Model: `claude-haiku-5-5`. Per run: at most 15 searches, 40 graph steps (`recursion_limit`), $0.30; whichever comes first ends the run cleanly, with what's saved so far. Web search's `max_uses` per call is the searches left (at most 3), so a run never passes 15. Prompt caching on the agent's calls, since every step re-sends the conversation.
+- The agent never sees page text: its `read_page` tool returns step 2's checked form (summary, tags, keep verdict), made by the tool-less reader through the same `read_found` the fixed job uses. Hidden instructions in a page can still only affect that form.
+- `read_page` only reads an address a source gave in this run (web search results, PubMed, the feeds), never one the agent writes itself, and refuses one already known from an earlier day. When today's fixed run already read it, its verdict is reused for free.
 - `save_item` only saves an address that `read_page` checked and kept in this run.
 - Finds go to `agent_news_items` only: never to `library_documents`, never on a screen.
 - Off unless `EMBR_NEWS_AGENT=on`, so it can be switched off without a deploy (Terraform variable).
@@ -38,7 +40,7 @@
 
 ### Task 0: Branch
 
-- [ ] After step 2's pull request merges and its first live run has passed: `git checkout main && git pull && git checkout -b feature/ask-embr-agent`. Then `cd apps/api; uv add langgraph`.
+- [x] `fix/uptime-check` renamed to `feature/ask-embr-agent` (2026-12-18). `cd apps/api; uv add langgraph`.
 
 ### Task 1: The agent's table
 
@@ -50,10 +52,10 @@
 
 ### Task 2: The agent's tools
 
-**Files:** Create `src/embr_api/news/agent/__init__.py`, `src/embr_api/news/agent/tools.py`; Test `tests/test_agent_tools.py`
+**Files:** Create `src/embr_api/news/agent/__init__.py`, `src/embr_api/news/agent/tools.py`; Modify `src/embr_api/news/read.py` and `collect.py` (`read_found` moves out of `collect._read_and_save`, shared by both); Test `tests/test_agent_tools.py`
 
 **Interfaces:**
-- `TOOL_DEFINITIONS: list[ToolParam]`: `check_library(url)` ("already known?"), `read_page(url)` (returns the checked form as JSON: kept, reason, summary, kind, tags), `save_item(url)`; plus the web search server tool with step 2's `ALLOWED_SITES` and `max_uses: 3`.
+- `TOOL_DEFINITIONS: list[ToolParam]`: `check_library(url)` ("already known?"), `search_pubmed(term)` (up to 3 papers from the last 2 days, step 2's filter added), `read_feeds()` (the feeds' items from the last 14 days), `read_page(url)` (returns the checked form as JSON: kept, reason, summary, kind, tags), `save_item(url)`; plus the web search server tool with step 2's `ALLOWED_SITES`.
 - `class AgentTools(session_factory, reader: Reader, download: Download, run_id, today)` with `async run(name: str, tool_input: dict[str, Any]) -> tuple[str, bool]` (result text, is_error). Remembers the forms it checked this run.
 
 - [ ] Failing tests: `check_library` says known for a kept and a dropped item; `read_page` on a refused download returns an error result; `read_page` returns the checked form only (no page text in it); `save_item` for an unread or dropped address is refused with a reason; a saved item lands in `agent_news_items`; an unknown tool name is an error result.
@@ -90,7 +92,7 @@ For each day both ran: items each found, items both found, good items (Ryan's la
 
 ### Task 6: First real runs and docs
 
-- [ ] Run both locally on 3 days (about $0.45 a day together), Ryan labels the agent's new items (`bench.news_labels`), run `bench.agent_vs_fixed`, results in `docs/benchmark.md`.
+- [ ] With Ryan's OK: run both locally on one day (at most about $0.55 together; more days only if he says so), Ryan labels the agent's new items (`bench.news_labels`), run `bench.agent_vs_fixed`, results in `docs/benchmark.md`.
 - [ ] `docs/testing.md`, the design's status line (the "where the agent runs" decision: our Cloud Run job), `TODO.md` / `DONE.md`.
 - [ ] `pnpm check` and `pnpm --filter @embr/api typecheck` → pass.
 

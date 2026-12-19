@@ -1,6 +1,6 @@
 # Ask Embr: the AI informant (design)
 
-Status: approved by Ryan on 2026-12-11. Step 1 is built: the library, "about you", the chat API, the Ask Embr page and benchmark v1's code (PRs #18 to #22). Step 2 (the daily "what's new" job, the "New for you" cards and benchmark v2) is built on `feature/ask-embr-whats-new`, waiting for its first real runs.
+Status: approved by Ryan on 2026-12-11. Step 1 is built: the library, "about you", the chat API, the Ask Embr page and benchmark v1's code (PRs #18 to #22). Step 2 (the daily "what's new" job, the "New for you" cards and benchmark v2's code) is merged (PR #23). Step 3 (the agent version and its comparison) is built on `feature/ask-embr-agent`, waiting for its first real runs.
 
 ## In one paragraph
 
@@ -273,11 +273,14 @@ for this.
 ### The agent version (step 3)
 
 The same job built as an agent with LangGraph: Haiku gets tools (web search,
-check the library, save an item) and a goal, and picks its own searches and
-follows leads. It runs alongside the fixed job and saves to a separate table
-that users never see. The benchmark compares the two on the same days: good
-items found, items wrongly kept, cost and time. Where the agent runs (our
-Cloud Run job, or Anthropic's hosted agents) is decided at step 3.
+PubMed searches with its own words, the feeds, check the library, read a page,
+save an item) and a goal, and picks its own searches and follows leads. It runs
+right after the fixed job, in the same Cloud Run job (decided 2026-12-18), and
+saves to a separate table that users never see. Reading goes through step 2's
+tool-less reader: the agent only gets the checked form back, never a page, and
+can only read addresses its sources gave it. A run stops at 15 web searches, 40
+steps or 30 cents. It's off unless switched on. The benchmark compares the two
+on the same days: good items found, items wrongly kept, cost and time.
 
 ## The benchmark
 
