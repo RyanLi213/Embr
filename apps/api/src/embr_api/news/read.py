@@ -8,6 +8,8 @@ whatever Claude said.
 """
 
 import datetime as dt
+import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -16,6 +18,11 @@ from anthropic import AsyncAnthropic
 from pydantic import BaseModel, ConfigDict
 
 from embr_api.chat.providers import Usage
+from embr_api.library.extract import ExtractionError
+from embr_api.models.about_you import TOPICS as TOPIC_ORDER
+from embr_api.news.extract import extract_article
+from embr_api.news.fetch import Download, DownloadRefusedError
+from embr_api.news.search import Found
 from embr_api.schemas.about_you import Joint, Topic
 
 READ_MAX_TOKENS = 2048
@@ -125,3 +132,62 @@ class ClaudeReader:
         if response.stop_reason == "refusal" or response.parsed_output is None:
             return None, usage
         return response.parsed_output, usage
+
+
+@dataclass(frozen=True)
+class Read:
+    """An item Claude read, with our own verdict on its form."""
+
+    title: str
+    verdict: Verdict
+    # A fingerprint of the text that was read (the text itself is never kept)
+    page_hash: str
+    usage: Usage
+
+
+@dataclass(frozen=True)
+class Unreadable:
+    """An item that couldn't be read. With `retry` (Claude failed), nothing is saved, so
+    it's tried again next time; otherwise it's saved as dropped, with `reason`."""
+
+    reason: str
+    usage: Usage
+    retry: bool = False
+
+
+async def read_found(
+    found: Found,
+    reader: Reader,
+    download: Download,
+    today: dt.date,
+    topics: Iterable[str] = (),
+) -> Read | Unreadable:
+    """Reads one found item, the same way for the fixed job and the agent: an abstract
+    as it comes, any other page after downloading it. The topics it was found for are
+    added to Claude's, a day the source gives beats the one Claude read off the page,
+    and then `check_form` decides. A web page with no date is dropped; PubMed's papers
+    are new by their search."""
+    if found.text is not None:
+        title, text = found.title, found.text
+    else:
+        try:
+            article = extract_article(await download(found.url))
+        except DownloadRefusedError:
+            return Unreadable("couldn't download", Usage(0, 0))
+        except ExtractionError:
+            return Unreadable("couldn't read the page", Usage(0, 0))
+        title, text = article.title or found.title, article.text
+
+    form, usage = await reader.read(title, found.url, text)
+    if form is None:
+        return Unreadable("Claude couldn't read it", usage, retry=True)
+    # In the order screens list them
+    all_topics = sorted(set(form.topics) | set(found.topics) | set(topics), key=TOPIC_ORDER.index)
+    verdict = check_form(
+        form.model_copy(
+            update={"topics": all_topics, "published_on": found.published_on or form.published_on}
+        ),
+        today,
+        require_date=not found.new_by_source,
+    )
+    return Read(title, verdict, hashlib.sha256(text.encode()).hexdigest(), usage)
