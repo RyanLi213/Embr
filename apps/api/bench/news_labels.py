@@ -142,13 +142,18 @@ def _ask_list(name: str, allowed: Sequence[str]) -> list[str]:
 
 
 async def _items_from_database(database_url: str) -> list[ItemToLabel]:
-    """Every news item the job read (not the ones it couldn't download), oldest first."""
+    """Every news item a real run read (not the ones it couldn't download), oldest first."""
     engine = create_engine(database_url)
     try:
         async with create_session_factory(engine)() as session:
             rows = await session.scalars(
                 select(LibraryDocument)
-                .where(LibraryDocument.kind == "news", LibraryDocument.summary != "")
+                .where(
+                    LibraryDocument.kind == "news",
+                    LibraryDocument.summary != "",
+                    # Only real runs: fake mode's made-up test item has none
+                    LibraryDocument.run_id.is_not(None),
+                )
                 .order_by(LibraryDocument.created_at)
             )
             return [

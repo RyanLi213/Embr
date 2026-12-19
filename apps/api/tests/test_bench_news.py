@@ -10,11 +10,20 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from bench.news_labels import ItemToLabel, NewsLabel, label_items, load_labels
+from bench.news_labels import (
+    ItemToLabel,
+    NewsLabel,
+    _items_from_database,
+    label_items,
+    load_labels,
+)
 from bench.news_reading import ReadingItem, cached_download, read_all, reading_score
 from embr_api.chat.fakes import FakeReader
+from embr_api.core.database import create_engine, create_session_factory
 from embr_api.news.fetch import HTML_TYPES, DownloadRefusedError
-from embr_api.news.read import NewsForm
+from embr_api.news.read import NewsForm, Verdict
+from embr_api.repositories.news import save_news, start_run
+from tests.conftest import run_sql
 
 TODAY = dt.date(2026, 12, 18)
 WORDS = " ".join(["word"] * 100)
@@ -287,3 +296,37 @@ def test_an_undated_web_page_counts_as_dropped_even_if_claude_kept_it(tmp_path: 
     items = asyncio.run(read_all(labels, reader, download, TODAY, tmp_path))
 
     assert items[0].got_keep is False
+
+
+def test_only_items_from_real_runs_are_labelled(database_url: str) -> None:
+    # Fake mode's test item has no run; labelling it would put a made-up article in the key
+    asyncio.run(run_sql(database_url, "DELETE FROM library_documents WHERE kind = 'news'"))
+
+    async def save() -> None:
+        engine = create_engine(database_url)
+        try:
+            async with create_session_factory(engine)() as session:
+                run_id = await start_run(session, "fixed")
+                for url, run in (
+                    ("https://a.org/real", run_id),
+                    ("https://example.org/fake", None),
+                ):
+                    verdict = Verdict(_form(), True, "Useful.")
+                    await save_news(
+                        session,
+                        run_id=run,
+                        url=url,
+                        title="An item",
+                        site="A site",
+                        verdict=verdict,
+                        page_hash="hash",
+                    )
+                await session.commit()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(save())
+
+    items = asyncio.run(_items_from_database(database_url))
+
+    assert [item.url for item in items] == ["https://a.org/real"]
