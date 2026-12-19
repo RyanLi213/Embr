@@ -42,3 +42,9 @@ variable "langfuse_project_id" {
   type        = string
   default     = ""
 }
+
+variable "collect_schedule" {
+  description = "When the daily news job runs, in cron's format, Toronto time: every day at 6 in the morning"
+  type        = string
+  default     = "0 6 * * *"
+}
