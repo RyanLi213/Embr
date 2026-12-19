@@ -122,13 +122,14 @@ Status **200**: worked. **401**: no sign-in token, or a bad one. **5xx**: the AP
 
 ## Uptime alerts
 
-Google calls `/v1/health/ready` every 15 minutes from 3 places in the US (`infra/monitoring.tf`). When more than one place finds it failing, Google emails the address in `infra/terraform.tfvars`, and emails again once it's working.
+Google calls `/v1/health/live` every 15 minutes from each of 3 places in the US, so about every 5 minutes in all (`infra/monitoring.tf`). When more than one place finds it failing, Google emails the address in `infra/terraform.tfvars`, and emails again once it's working.
 
-- **What failing means:** no answer within 30 seconds, or anything but 200. `/ready` answers **503** when the API is running but Neon's database doesn't answer.
-- **When the email comes:** check the API's logs (above), [Neon's status](https://neonstatus.com), and whether a deploy just ran (Actions tab). The alert closes by itself once checks pass again.
-- **See the checks:** Google Cloud console → **Monitoring** → **Uptime checks** → **Embr API is ready**.
+- **What failing means:** no answer within 30 seconds, or anything but 200. `/live` answers 200 whenever the API is running, so a failure means the API itself is down.
+- **When the email comes:** check the API's logs (above) and whether a deploy just ran (Actions tab). The alert closes by itself once checks pass again.
+- **See the checks:** Google Cloud console → **Monitoring** → **Uptime checks** → **Embr API is running**.
 - **Change the email:** edit `infra/terraform.tfvars` (git ignores it, so the address stays out of the public repo; `terraform.tfvars.example` shows the format), then `terraform apply` in `infra/`.
-- **Why only every 15 minutes:** each check wakes Neon, which then stays awake 5 minutes. Every 15 minutes uses about 60 of Neon's 100 free compute-hours a month; more often would go over, and Neon would suspend the database until the next month.
+- **Why `/live` and not `/ready`:** `/ready` asks Neon's database, and each question keeps Neon awake for 5 more minutes. With a call about every 5 minutes, Neon almost never slept and used all 100 of its free compute-hours a month by 18 December 2026; Neon then switches the database off until the next month. `/live` never touches the database.
+- **Who checks the database instead:** every deploy calls `/ready` and fails if the database doesn't answer, and the daily news job emails when a run fails, which it does when it can't reach the database. To check by hand, open `/v1/health/ready` (above); Neon's console shows how many compute-hours this month has used.
 
 ---
 
@@ -236,6 +237,7 @@ Every morning at 6 (Toronto time) Cloud Scheduler starts the Cloud Run job `embr
 - **Cost:** the job stops itself once a run has cost 50 cents of Claude (`EMBR_NEWS_RUN_COST_LIMIT`); a normal run is about 20 cents, so about $6 a month, almost all of it web searches ($10 US per 1,000 on top of tokens). PubMed and the feeds are free. The job's own running time is inside Cloud Run's free tier.
 - **Setting it up (once):** after the pull request that adds it is merged, from `infra/`: `terraform plan` (it lists the job, its identity and the scheduler's, their permissions, the scheduler, the alert and the Cloud Scheduler switch), then `terraform apply`. The job starts on the image the API runs then, and every later deploy updates it. It needs the real Anthropic key in Secret Manager, like the chat. Put the contact email for PubMed in `infra/terraform.tfvars` as `ncbi_email = "..."` first (private, so only there).
 - **On your laptop:** `uv run python -m embr_api.news.collect` from `apps/api` (needs `EMBR_ANTHROPIC_API_KEY` in `apps/api/.env`, and `EMBR_NCBI_EMAIL` for PubMed's contact email; costs real money), or `EMBR_AI_MODE=fake` for a free run with made-up pages.
+- **The agent (step 3), off by default:** with `EMBR_NEWS_AGENT=on`, an agent version of the job runs right after the fixed one: Haiku picks its own web searches and PubMed searches, reads the feeds, and saves what it picks in `agent_news_items`, which no one sees (it's only compared with the fixed job; see `docs/benchmark.md`). It logs its own `collection_runs` row (kind `agent`) and stops at 15 web searches, 40 steps or 30 cents. It never fails the job. Online, switch it with `news_agent = "on"` or `"off"` in `infra/terraform.tfvars`, then `terraform apply`; on your laptop, `EMBR_NEWS_AGENT=on` in `apps/api/.env` (or before the command).
 
 ---
 
@@ -248,7 +250,7 @@ Every morning at 6 (Toronto time) Cloud Scheduler starts the Cloud Run job `embr
 - **Budget alert:** $5 CAD a month (Google Cloud → Billing → Budgets & alerts). It warns by email; it doesn't stop anything.
 - **Voyage AI** (the library's embeddings): the first 200 million tokens are free, then $0.06 US per million for `voyage-4`. Loading all 10 guide pages uses about 11,000 tokens; each chat question uses a few dozen.
 - **Claude (Anthropic):** Ask Embr uses Haiku 5.5, at $0.10 US per million tokens in and $0.50 per million out. A question is two calls (the safety check and the answer), roughly 3,000 tokens in and a few hundred out: a small fraction of a cent. Each person can ask 30 questions in any 24 hours. The monthly spend limit is set in the Claude Console.
-- **Daily news job:** at most 50 cents a run, usually about 20 (see [The daily news job](#the-daily-news-job)). The scheduler is free, and its failure alert is about $0.10 US a month.
+- **Daily news job:** at most 50 cents a run, usually about 20 (see [The daily news job](#the-daily-news-job)). With the agent on, up to 30 cents more a run. The scheduler is free, and its failure alert is about $0.10 US a month.
 - **Langfuse:** each question sends one trace of 2 to 4 steps, on Langfuse Cloud's free plan.
 - **Free trial credits** end 2027-02-24. Upgrade to a paid billing account before then, or Google switches the API off.
 

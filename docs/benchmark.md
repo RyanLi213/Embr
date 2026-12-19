@@ -165,3 +165,21 @@ Claude reads each labelled item again. The scores: **keep or drop right** (with 
 ### Benchmark v2 results
 
 Filled in after the first runs.
+
+## Step 3: the agent against the fixed job
+
+The agent version of the daily job (`embr_api/news/agent/`, off unless `EMBR_NEWS_AGENT=on`) runs right after the fixed job. Haiku picks its own web searches and PubMed searches, reads the feeds, and saves what it picks in `agent_news_items`, which no one sees. It gets the same sources as the fixed job, so the comparison measures its choices, not its sources. It treats the library as it was before that morning's fixed run, so both start from the same place. When it reads something the fixed job already read that morning, it reuses the fixed job's verdict for free, so items both picked are judged the same way. A run stops at 15 web searches, 40 steps or 30 cents.
+
+**Running both (real money).** From `apps/api`, on the local database: `EMBR_NEWS_AGENT=on uv run python -m embr_api.news.collect` runs the fixed job, then the agent (at most about 55 cents together). Then label what's new: `uv run python -m bench.news_labels` now lists the agent's own finds too, after the fixed job's.
+
+**The comparison (free).**
+
+```
+uv run python -m bench.agent_vs_fixed
+```
+
+For each day both ran (the latest run of each kind that day), it counts what each **picked** (the fixed job's kept items, the agent's saved ones), what **both** picked, how many picks the labels call **good** or **wrongly kept**, and picks with no label yet. It also shows each run's cost and time, prints a table, and saves the numbers to `bench/results/agent-vs-fixed-<date>.json`.
+
+### Step 3 results
+
+Filled in after the first real runs.

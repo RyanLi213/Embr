@@ -24,6 +24,8 @@ from embr_api.news.sources import SearchTopic
 from embr_api.schemas.about_you import Topic
 
 SEARCH_MAX_TOKENS = 2048
+# Claude's web search costs $10 per 1,000 searches
+SEARCH_FEE_DOLLARS = 0.01
 # At most 2 searches per topic, so a day of 10 topics costs at most 20 searches ($0.20)
 MAX_SEARCHES = 2
 # A long search can pause its turn; it's continued at most this many times
@@ -115,8 +117,8 @@ class ClaudeSearcher:
                 break
             input_tokens += response.usage.input_tokens
             output_tokens += response.usage.output_tokens
-            searches += _searches_made(response)
-            error = _read_results(response, found) or error
+            searches += searches_made(response)
+            error = read_results(response, found) or error
             if response.stop_reason == "refusal":
                 error = "Claude refused the search"
                 break
@@ -133,7 +135,7 @@ class ClaudeSearcher:
         )
 
 
-def _searches_made(response: Message) -> int:
+def searches_made(response: Message) -> int:
     """Searches paid for in this reply: as the bill counts them, or else by the blocks."""
     server_use = response.usage.server_tool_use
     if server_use is not None:
@@ -145,7 +147,7 @@ def _searches_made(response: Message) -> int:
     )
 
 
-def _read_results(response: Message, found: dict[str, Found]) -> str | None:
+def read_results(response: Message, found: dict[str, Found]) -> str | None:
     """Adds each result to `found` (once per address); returns a search's error, if any."""
     error = None
     for block in response.content:

@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # Sent to PubMed's search API as its contact email, so NCBI can warn before blocking;
     # blank means it isn't sent. Set in .env and terraform.tfvars, never in the repo
     ncbi_email: str = ""
+    # The agent version of the daily job (step 3) runs after the fixed job only when "on"
+    news_agent: Literal["on", "off"] = "off"
 
     # Langfuse, which shows how each chat went in numbers only (time, tokens, cost), never
     # what was said. Tracing is off unless both are set. The key is secret; the project's

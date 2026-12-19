@@ -43,6 +43,8 @@ class RunCounts:
     cost_dollars: float = 0.0
     # Short notes on what went wrong (kinds of failure only, never page text)
     notes: list[str] = field(default_factory=list)
+    # The run's row in `collection_runs`, once it's started
+    run_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)

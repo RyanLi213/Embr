@@ -301,6 +301,8 @@ def test_an_undated_web_page_counts_as_dropped_even_if_claude_kept_it(tmp_path: 
 def test_only_items_from_real_runs_are_labelled(database_url: str) -> None:
     # Fake mode's test item has no run; labelling it would put a made-up article in the key
     asyncio.run(run_sql(database_url, "DELETE FROM library_documents WHERE kind = 'news'"))
+    # Agent finds are listed too (step 3), so no runs from other tests either
+    asyncio.run(run_sql(database_url, "DELETE FROM collection_runs"))
 
     async def save() -> None:
         engine = create_engine(database_url)

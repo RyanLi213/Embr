@@ -11,3 +11,7 @@ langfuse_project_id = ""
 # The contact email the daily news job sends to PubMed's search API, so NCBI
 # can warn before blocking. Private. Leave it empty to send none
 ncbi_email = ""
+
+# Whether the agent version of the daily news job runs after the fixed job each
+# morning ("on" or "off"). Up to $0.30 a run when on
+news_agent = "off"
